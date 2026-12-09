@@ -87,7 +87,7 @@ function AppContent() {
           {/* 데스크톱: 헤더 안 탭 / 모바일: 화면 하단 고정 탭바 (하나의 nav를 반응형으로 배치) */}
           <nav
             aria-label="주요 화면"
-            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:static sm:z-auto sm:flex sm:h-full sm:items-stretch sm:gap-1 sm:border-0 sm:bg-transparent sm:pb-0 sm:backdrop-blur-none"
+            className="fixed inset-x-0 bottom-0 z-40 grid h-[var(--tabbar-h)] grid-cols-3 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:static sm:h-full sm:z-auto sm:flex sm:items-stretch sm:gap-1 sm:border-0 sm:bg-transparent sm:pb-0 sm:backdrop-blur-none"
           >
             {TABS.map((t) => {
               const Icon = t.icon;

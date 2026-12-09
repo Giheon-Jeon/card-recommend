@@ -239,6 +239,14 @@
   --mark-soft: var(--color-mark-50);
   --mark-ink: var(--color-mark-700);
   color-scheme: light;
+  /* 모바일 하단 탭바 높이. 하단 고정 요소(비교함, 결과 요약 등)는 이 값 위에 배치 */
+  --tabbar-h: calc(3.75rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --tabbar-h: 0px;
+  }
 }
 
 .dark {

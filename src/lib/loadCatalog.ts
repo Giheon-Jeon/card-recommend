@@ -31,3 +31,23 @@ export function isInfoInsufficient(entry: CatalogEntry): boolean {
   const hasSummary = Boolean(entry.benefitSummary?.trim());
   return !hasFee && !hasSummary;
 }
+
+/** 카드사 공식 전월실적 기준이 수집되지 않은 카드에 표시할 문구 */
+export const UNVERIFIED_PERFORMANCE_LABEL = "카드사 확인 필요";
+
+/**
+ * 전월실적 기준 표시 문구. 수집된 기준이 없으면 추정값을 사실처럼 보이지 않도록
+ * "카드사 확인 필요"를 반환합니다.
+ */
+export function formatPerformanceStandard(entry: Pick<CatalogEntry, "performanceStandard">): string {
+  return entry.performanceStandard?.trim() || UNVERIFIED_PERFORMANCE_LABEL;
+}
+
+/** 혜택 요약 문자열을 쉼표 기준 항목 배열로 나눕니다. */
+export function splitBenefitSummary(summary?: string): string[] {
+  if (!summary) return [];
+  return summary
+    .split(/,\s*/)
+    .map((b) => b.trim())
+    .filter(Boolean);
+}

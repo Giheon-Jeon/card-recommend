@@ -106,16 +106,16 @@ describe("CatalogGallery Component Smoke Test", () => {
     expect(scrollToTopButton).toBeInTheDocument();
   });
 
-  it("카드 타일에 연회비, 실적 기준 및 혜택 요약 뱃지가 올바르게 렌더링되어야 한다", () => {
+  it("카드 타일에 연회비와 혜택 요약이 렌더링되고, 수집되지 않은 실적 기준은 추정값으로 표시하지 않아야 한다", () => {
     render(<CatalogGallery myCards={mockMyCards} />);
 
-    // 카드 타일 내 실적 기준 텍스트 확인
-    const performanceLabels = screen.getAllByText("실적 기준");
-    expect(performanceLabels.length).toBeGreaterThan(0);
-
     // 연회비 라벨 확인
-    const feeLabels = screen.getAllByText("연회비");
+    const feeLabels = screen.getAllByText(/^연회비/);
     expect(feeLabels.length).toBeGreaterThan(0);
+
+    // 카탈로그에 실적 기준 데이터가 없으므로 "전월 30만원 이상" 같은 추정값을 사실처럼 보여주지 않음
+    expect(screen.queryAllByText("전월 30만원 이상")).toHaveLength(0);
+    expect(screen.queryAllByText("전월 20만원 이상")).toHaveLength(0);
 
     // 카드명 텍스트 확인 (첫 번째 카드 존재 여부)
     const firstCardName = screen.getByText("신한카드 Hi-Point");

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { CatalogEntry } from "@/types/catalog";
 import { formatWon, formatRate } from "@/lib/format";
 import { catalogEntryToCard } from "@/lib/cardConverter";
-import { categories, getCategoryLabel } from "@/lib/loadCatalog";
+import { categories, getCategoryLabel, formatPerformanceStandard } from "@/lib/loadCatalog";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { analyzeBreakEven, estimateMonthlyBenefitFromCard } from "@/lib/benefitCalculator";
 import { getExclusionsForCatalogEntry } from "@/lib/cardExclusionParser";
@@ -62,13 +62,13 @@ export function CardDetailModal({
         onClick={onClose}
         className="fixed inset-0 h-full w-full bg-slate-900/50 backdrop-blur-sm -z-10 cursor-default border-none"
       />
-      <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 dark:border dark:border-slate-800 shadow-2xl animate-[popIn_0.18s_ease-out]">
+      <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface dark:border dark:border-slate-800 shadow-2xl animate-[popIn_0.18s_ease-out]">
         <div className="relative flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/80 dark:to-slate-800/40 px-6 py-8">
           <button
             type="button"
             onClick={onClose}
             aria-label="닫기"
-            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/80 dark:bg-slate-800/80 text-slate-500 dark:text-slate-300 shadow-sm transition hover:bg-white dark:hover:bg-slate-700 hover:text-slate-800 dark:hover:text-slate-100"
+            className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-surface/80 text-ink-subtle shadow-sm transition hover:bg-white dark:hover:bg-slate-700 hover:text-ink"
           >
             ✕
           </button>
@@ -88,30 +88,28 @@ export function CardDetailModal({
 
         <div className="flex flex-col gap-4 p-6">
           <div>
-            <p className="text-sm font-medium text-indigo-600 dark:text-indigo-400">{entry.issuer || "카드사 미상"}</p>
-            <h2 id="card-modal-title" className="mt-1 text-xl font-bold text-slate-900 dark:text-slate-100">{entry.name}</h2>
+            <p className="text-sm font-medium text-accent-ink">{entry.issuer || "카드사 미상"}</p>
+            <h2 id="card-modal-title" className="mt-1 text-xl font-bold text-ink">{entry.name}</h2>
           </div>
 
-          <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 p-4 text-sm">
+          <div className="grid grid-cols-2 gap-3 rounded-xl bg-sunken p-4 text-sm">
             <div>
-              <p className="text-xs text-slate-400 dark:text-slate-500">카드 종류</p>
-              <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">{entry.category || "정보 없음"}</p>
+              <p className="text-xs text-ink-subtle">카드 종류</p>
+              <p className="mt-0.5 font-medium text-ink">{entry.category || "정보 없음"}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-400 dark:text-slate-500">연회비</p>
-              <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
+              <p className="text-xs text-ink-subtle">연회비</p>
+              <p className="mt-0.5 font-medium text-ink">
                 {entry.annualFee !== undefined ? formatWon(entry.annualFee) : "정보 없음"}
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-400 dark:text-slate-500">실적 기준</p>
-              <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">
-                {entry.category === "체크" ? "전월 20만원 이상" : "전월 30만원 이상"}
-              </p>
+              <p className="text-xs text-ink-subtle">실적 기준</p>
+              <p className="mt-0.5 font-medium text-ink">{formatPerformanceStandard(entry)}</p>
             </div>
             <div>
-              <p className="text-xs text-slate-400 dark:text-slate-500">출처 링크</p>
-              <p className="mt-0.5 font-medium text-indigo-600 dark:text-indigo-400">
+              <p className="text-xs text-ink-subtle">출처 링크</p>
+              <p className="mt-0.5 font-medium text-accent-ink">
                 <a href={entry.sourceUrl} target="_blank" rel="noreferrer" className="hover:underline">
                   카드고릴라 제공 ↗
                 </a>
@@ -119,8 +117,8 @@ export function CardDetailModal({
             </div>
             {entry.annualFeeText && (
               <div className="col-span-2">
-                <p className="text-xs text-slate-400 dark:text-slate-500">연회비 상세</p>
-                <p className="mt-0.5 font-medium text-slate-800 dark:text-slate-200">{entry.annualFeeText}</p>
+                <p className="text-xs text-ink-subtle">연회비 상세</p>
+                <p className="mt-0.5 font-medium text-ink">{entry.annualFeeText}</p>
               </div>
             )}
           </div>
@@ -128,32 +126,32 @@ export function CardDetailModal({
           {bepAnalysis && (
             <section
               aria-label="연간 순혜택 및 연회비 회수 분기점 지표"
-              className="flex flex-col gap-2.5 rounded-xl border border-indigo-100 dark:border-indigo-900/50 bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 dark:from-slate-800/90 dark:via-slate-800/60 dark:to-slate-900 p-3.5"
+              className="flex flex-col gap-2.5 rounded-xl border border-line bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 dark:from-slate-800/90 dark:via-slate-800/60 dark:to-slate-900 p-3.5"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
                   <span className="inline-block h-2 w-2 rounded-full bg-indigo-500"></span>
                   실질 가치 & 손익분기점 분석
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] text-ink-subtle">
                   월 예상 혜택: {formatWon(bepAnalysis.monthlyBenefit)} 기준
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
                 {/* 1. 연간 순혜택 */}
-                <div className="flex flex-col rounded-lg bg-white/90 dark:bg-slate-900/80 p-2.5 shadow-xs border border-slate-100 dark:border-slate-800">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">연간 예상 순혜택</span>
+                <div className="flex flex-col rounded-lg bg-surface/90 p-2.5 shadow-xs border border-line">
+                  <span className="text-[11px] font-medium text-ink-subtle">연간 예상 순혜택</span>
                   <span
                     className={`mt-1 text-base font-extrabold ${
                       bepAnalysis.annualNetBenefit >= 0
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-rose-600 dark:text-rose-400"
+                        ? "text-gain"
+                        : "text-cost"
                     }`}
                   >
                     {formatWon(bepAnalysis.annualNetBenefit)}
                   </span>
-                  <span className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
+                  <span className="mt-0.5 text-[10px] text-ink-subtle">
                     {bepAnalysis.annualFee > 0
                       ? `연 혜택 ${formatWon(bepAnalysis.annualBenefit)} - 연회비 ${formatWon(bepAnalysis.annualFee)}`
                       : "연회비 없음 (100% 순혜택)"}
@@ -161,24 +159,24 @@ export function CardDetailModal({
                 </div>
 
                 {/* 2. 연회비 회수 시점 */}
-                <div className="flex flex-col rounded-lg bg-white/90 dark:bg-slate-900/80 p-2.5 shadow-xs border border-slate-100 dark:border-slate-800">
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">연회비 회수 시점</span>
+                <div className="flex flex-col rounded-lg bg-surface/90 p-2.5 shadow-xs border border-line">
+                  <span className="text-[11px] font-medium text-ink-subtle">연회비 회수 시점</span>
                   <div className="mt-1 flex items-center gap-1.5">
                     <span
                       className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold ${
                         bepAnalysis.isImmediate
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300"
+                          ? "bg-emerald-100 text-gain dark:bg-emerald-950/80"
                           : bepAnalysis.breakEvenMonths !== null && bepAnalysis.breakEvenMonths < 1
-                          ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/80 dark:text-indigo-300"
+                          ? "bg-accent-soft text-accent-ink"
                           : bepAnalysis.isRecoverable
                           ? "bg-sky-100 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300"
-                          : "bg-rose-100 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300"
+                          : "bg-rose-100 text-cost dark:bg-rose-950/80"
                       }`}
                     >
                       {bepAnalysis.breakEvenText}
                     </span>
                   </div>
-                  <span className="mt-0.5 text-[10px] text-slate-400 dark:text-slate-500">
+                  <span className="mt-0.5 text-[10px] text-ink-subtle">
                     {bepAnalysis.isImmediate
                       ? "첫 달부터 순수 혜택"
                       : bepAnalysis.isRecoverable
@@ -194,7 +192,7 @@ export function CardDetailModal({
             <section
               aria-label="실적 및 혜택 제외 항목 안내"
               data-testid="card-exclusions-section"
-              className="flex flex-col gap-2 rounded-xl border border-amber-200/80 bg-amber-50/50 p-3.5 dark:border-amber-900/40 dark:bg-amber-950/20"
+              className="flex flex-col gap-2 rounded-xl border border-amber-200/80 bg-mark-soft/50 p-3.5 dark:border-amber-900/40"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
@@ -203,7 +201,7 @@ export function CardDetailModal({
                     실적 산정 및 혜택 제외 주의 항목
                   </span>
                 </div>
-                <span className="text-[10px] text-amber-700/80 dark:text-amber-400/80">
+                <span className="text-[10px] text-mark-ink/80">
                   {exclusionResult.detectedExclusions.length > 0
                     ? "카드 상품 명시 조건"
                     : "표준 약관 공통 기준"}
@@ -223,7 +221,7 @@ export function CardDetailModal({
                           ? isDetected
                             ? "border border-rose-300/80 bg-rose-100 text-rose-800 dark:border-rose-800/80 dark:bg-rose-950/70 dark:text-rose-200"
                             : "border border-amber-300/80 bg-amber-100 text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/60 dark:text-amber-200"
-                          : "border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          : "border border-line bg-surface text-ink-muted"
                       }`}
                     >
                       {item.shortLabel}
@@ -233,7 +231,7 @@ export function CardDetailModal({
                 })}
               </div>
 
-              <p className="text-[11px] leading-relaxed text-amber-800/90 dark:text-amber-300/80">
+              <p className="text-[11px] leading-relaxed text-mark-ink/90">
                 ※ 세금, 공과금, 아파트관리비, 상품권(상테크) 등은 전월 실적 합산 및 혜택 제공에서 제외되므로 소비 입력 시 유의하세요.
               </p>
             </section>
@@ -241,22 +239,22 @@ export function CardDetailModal({
 
           {entry.benefitSummary && (
             <div>
-              <p className="mb-1 text-xs font-semibold text-slate-400 dark:text-slate-500">혜택 요약</p>
-              <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">{entry.benefitSummary}</p>
+              <p className="mb-1 text-xs font-semibold text-ink-subtle">혜택 요약</p>
+              <p className="text-sm leading-relaxed text-ink-muted">{entry.benefitSummary}</p>
             </div>
           )}
 
           {benefits.length > 0 && (
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-slate-400 dark:text-slate-500">실적 구간별 혜택표</p>
-                <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
-                  {entry.category === "체크" ? "전월 20만원 이상 충족 시" : "전월 30만원 이상 충족 시"}
+                <p className="text-xs font-semibold text-ink-subtle">실적 구간별 혜택표</p>
+                <span className="text-[11px] font-medium text-ink-subtle">
+                  전월실적: {formatPerformanceStandard(entry)}
                 </span>
               </div>
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="overflow-x-auto rounded-xl border border-line">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 font-semibold text-slate-500 dark:text-slate-400">
+                  <thead className="border-b border-line bg-sunken font-semibold text-ink-subtle">
                     <tr>
                       <th className="px-3 py-2">혜택 항목</th>
                       <th className="px-3 py-2">구분</th>
@@ -264,23 +262,23 @@ export function CardDetailModal({
                       <th className="px-3 py-2 text-right">월 한도</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300">
+                  <tbody className="divide-y divide-line bg-surface text-ink-muted">
                     {benefits.map((b, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/40">
-                        <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100">
+                      <tr key={idx} className="hover:bg-sunken/50">
+                        <td className="px-3 py-2 font-medium text-ink">
                           {getCategoryLabel(categories, b.category)}
                           {b.description && (
-                            <span className="block max-w-[170px] truncate text-[11px] font-normal text-slate-400 dark:text-slate-500">
+                            <span className="block max-w-[170px] truncate text-[11px] font-normal text-ink-subtle">
                               {b.description}
                             </span>
                           )}
                         </td>
                         <td className="px-3 py-2">
-                          <span className="inline-flex rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                          <span className="inline-flex rounded bg-sunken px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
                             {b.type === "discount" ? "할인" : b.type === "point" ? "적립" : "캐시백"}
                           </span>
                         </td>
-                        <td className="px-3 py-2 font-semibold text-indigo-600 dark:text-indigo-400">
+                        <td className="px-3 py-2 font-semibold text-accent-ink">
                           {formatRate(b.rate)}
                         </td>
                         <td className="px-3 py-2 text-right">
@@ -300,7 +298,7 @@ export function CardDetailModal({
               onClick={() => onToggleMyCards(entry)}
               className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition cursor-pointer ${
                 inMyCards
-                  ? "bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50"
+                  ? "bg-cost-soft text-cost hover:bg-rose-100 dark:hover:bg-rose-900/50"
                   : "bg-indigo-600 text-white hover:bg-indigo-700"
               }`}
             >
@@ -310,7 +308,7 @@ export function CardDetailModal({
               href={entry.sourceUrl}
               target="_blank"
               rel="noreferrer"
-              className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-4 py-2.5 text-sm font-semibold text-slate-600 dark:text-slate-300 transition hover:border-indigo-300 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400"
+              className="flex-1 inline-flex items-center justify-center gap-1 rounded-lg border border-line px-4 py-2.5 text-sm font-semibold text-ink-muted transition hover:border-indigo-300 dark:hover:border-indigo-500 hover:text-accent-ink"
             >
               상세보기 ↗
             </a>
