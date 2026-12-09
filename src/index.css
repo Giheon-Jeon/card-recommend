@@ -2,6 +2,305 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* ==========================================================================
+   디자인 토큰 — "지갑과 계산기"
+   - neutral: 회녹색 중성 / gain: 만원권 녹색(이득·주요 동작)
+   - cost: 연회비·손해 / mark: 오만원권 금색(1위·강조)
+   ========================================================================== */
+@theme {
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+    system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+
+  /* neutral */
+  --color-neutral-50: oklch(0.972 0.004 160);
+  --color-neutral-100: oklch(0.952 0.005 160);
+  --color-neutral-200: oklch(0.912 0.007 160);
+  --color-neutral-300: oklch(0.86 0.009 160);
+  --color-neutral-400: oklch(0.66 0.012 160);
+  --color-neutral-500: oklch(0.54 0.013 160);
+  --color-neutral-600: oklch(0.45 0.013 160);
+  --color-neutral-700: oklch(0.375 0.012 160);
+  --color-neutral-800: oklch(0.29 0.011 160);
+  --color-neutral-900: oklch(0.225 0.01 160);
+  --color-neutral-950: oklch(0.178 0.009 160);
+  /* gain */
+  --color-gain-50: oklch(0.97 0.02 158);
+  --color-gain-100: oklch(0.94 0.04 158);
+  --color-gain-200: oklch(0.89 0.07 158);
+  --color-gain-300: oklch(0.81 0.1 158);
+  --color-gain-400: oklch(0.71 0.12 158);
+  --color-gain-500: oklch(0.6 0.12 158);
+  --color-gain-600: oklch(0.5 0.1 158);
+  --color-gain-700: oklch(0.43 0.088 158);
+  --color-gain-800: oklch(0.37 0.075 158);
+  --color-gain-900: oklch(0.31 0.06 158);
+  --color-gain-950: oklch(0.23 0.045 158);
+  /* cost */
+  --color-cost-50: oklch(0.97 0.015 30);
+  --color-cost-100: oklch(0.935 0.03 30);
+  --color-cost-200: oklch(0.885 0.06 30);
+  --color-cost-300: oklch(0.8 0.1 30);
+  --color-cost-400: oklch(0.7 0.15 30);
+  --color-cost-500: oklch(0.62 0.17 30);
+  --color-cost-600: oklch(0.53 0.16 30);
+  --color-cost-700: oklch(0.46 0.14 30);
+  --color-cost-800: oklch(0.39 0.115 30);
+  --color-cost-900: oklch(0.33 0.09 30);
+  --color-cost-950: oklch(0.25 0.07 30);
+  /* mark */
+  --color-mark-50: oklch(0.975 0.025 75);
+  --color-mark-100: oklch(0.95 0.05 75);
+  --color-mark-200: oklch(0.9 0.09 75);
+  --color-mark-300: oklch(0.84 0.13 75);
+  --color-mark-400: oklch(0.78 0.15 75);
+  --color-mark-500: oklch(0.72 0.15 75);
+  --color-mark-600: oklch(0.6 0.13 75);
+  --color-mark-700: oklch(0.5 0.11 75);
+  --color-mark-800: oklch(0.42 0.09 75);
+  --color-mark-900: oklch(0.36 0.07 75);
+  --color-mark-950: oklch(0.27 0.05 75);
+
+  /* 기존 Tailwind 팔레트 이름을 새 팔레트로 연결 (단계별 개편 중 화면 일관성 유지용) */
+  --color-slate-50: var(--color-neutral-50);
+  --color-slate-100: var(--color-neutral-100);
+  --color-slate-200: var(--color-neutral-200);
+  --color-slate-300: var(--color-neutral-300);
+  --color-slate-400: var(--color-neutral-400);
+  --color-slate-500: var(--color-neutral-500);
+  --color-slate-600: var(--color-neutral-600);
+  --color-slate-700: var(--color-neutral-700);
+  --color-slate-800: var(--color-neutral-800);
+  --color-slate-900: var(--color-neutral-900);
+  --color-slate-950: var(--color-neutral-950);
+  --color-gray-50: var(--color-neutral-50);
+  --color-gray-100: var(--color-neutral-100);
+  --color-gray-200: var(--color-neutral-200);
+  --color-gray-300: var(--color-neutral-300);
+  --color-gray-400: var(--color-neutral-400);
+  --color-gray-500: var(--color-neutral-500);
+  --color-gray-600: var(--color-neutral-600);
+  --color-gray-700: var(--color-neutral-700);
+  --color-gray-800: var(--color-neutral-800);
+  --color-gray-900: var(--color-neutral-900);
+  --color-gray-950: var(--color-neutral-950);
+  --color-zinc-50: var(--color-neutral-50);
+  --color-zinc-100: var(--color-neutral-100);
+  --color-zinc-200: var(--color-neutral-200);
+  --color-zinc-300: var(--color-neutral-300);
+  --color-zinc-400: var(--color-neutral-400);
+  --color-zinc-500: var(--color-neutral-500);
+  --color-zinc-600: var(--color-neutral-600);
+  --color-zinc-700: var(--color-neutral-700);
+  --color-zinc-800: var(--color-neutral-800);
+  --color-zinc-900: var(--color-neutral-900);
+  --color-zinc-950: var(--color-neutral-950);
+  --color-indigo-50: var(--color-gain-50);
+  --color-indigo-100: var(--color-gain-100);
+  --color-indigo-200: var(--color-gain-200);
+  --color-indigo-300: var(--color-gain-300);
+  --color-indigo-400: var(--color-gain-400);
+  --color-indigo-500: var(--color-gain-500);
+  --color-indigo-600: var(--color-gain-600);
+  --color-indigo-700: var(--color-gain-700);
+  --color-indigo-800: var(--color-gain-800);
+  --color-indigo-900: var(--color-gain-900);
+  --color-indigo-950: var(--color-gain-950);
+  --color-violet-50: var(--color-gain-50);
+  --color-violet-100: var(--color-gain-100);
+  --color-violet-200: var(--color-gain-200);
+  --color-violet-300: var(--color-gain-300);
+  --color-violet-400: var(--color-gain-400);
+  --color-violet-500: var(--color-gain-500);
+  --color-violet-600: var(--color-gain-600);
+  --color-violet-700: var(--color-gain-700);
+  --color-violet-800: var(--color-gain-800);
+  --color-violet-900: var(--color-gain-900);
+  --color-violet-950: var(--color-gain-950);
+  --color-purple-50: var(--color-gain-50);
+  --color-purple-100: var(--color-gain-100);
+  --color-purple-200: var(--color-gain-200);
+  --color-purple-300: var(--color-gain-300);
+  --color-purple-400: var(--color-gain-400);
+  --color-purple-500: var(--color-gain-500);
+  --color-purple-600: var(--color-gain-600);
+  --color-purple-700: var(--color-gain-700);
+  --color-purple-800: var(--color-gain-800);
+  --color-purple-900: var(--color-gain-900);
+  --color-purple-950: var(--color-gain-950);
+  --color-emerald-50: var(--color-gain-50);
+  --color-emerald-100: var(--color-gain-100);
+  --color-emerald-200: var(--color-gain-200);
+  --color-emerald-300: var(--color-gain-300);
+  --color-emerald-400: var(--color-gain-400);
+  --color-emerald-500: var(--color-gain-500);
+  --color-emerald-600: var(--color-gain-600);
+  --color-emerald-700: var(--color-gain-700);
+  --color-emerald-800: var(--color-gain-800);
+  --color-emerald-900: var(--color-gain-900);
+  --color-emerald-950: var(--color-gain-950);
+  --color-green-50: var(--color-gain-50);
+  --color-green-100: var(--color-gain-100);
+  --color-green-200: var(--color-gain-200);
+  --color-green-300: var(--color-gain-300);
+  --color-green-400: var(--color-gain-400);
+  --color-green-500: var(--color-gain-500);
+  --color-green-600: var(--color-gain-600);
+  --color-green-700: var(--color-gain-700);
+  --color-green-800: var(--color-gain-800);
+  --color-green-900: var(--color-gain-900);
+  --color-green-950: var(--color-gain-950);
+  --color-rose-50: var(--color-cost-50);
+  --color-rose-100: var(--color-cost-100);
+  --color-rose-200: var(--color-cost-200);
+  --color-rose-300: var(--color-cost-300);
+  --color-rose-400: var(--color-cost-400);
+  --color-rose-500: var(--color-cost-500);
+  --color-rose-600: var(--color-cost-600);
+  --color-rose-700: var(--color-cost-700);
+  --color-rose-800: var(--color-cost-800);
+  --color-rose-900: var(--color-cost-900);
+  --color-rose-950: var(--color-cost-950);
+  --color-red-50: var(--color-cost-50);
+  --color-red-100: var(--color-cost-100);
+  --color-red-200: var(--color-cost-200);
+  --color-red-300: var(--color-cost-300);
+  --color-red-400: var(--color-cost-400);
+  --color-red-500: var(--color-cost-500);
+  --color-red-600: var(--color-cost-600);
+  --color-red-700: var(--color-cost-700);
+  --color-red-800: var(--color-cost-800);
+  --color-red-900: var(--color-cost-900);
+  --color-red-950: var(--color-cost-950);
+  --color-amber-50: var(--color-mark-50);
+  --color-amber-100: var(--color-mark-100);
+  --color-amber-200: var(--color-mark-200);
+  --color-amber-300: var(--color-mark-300);
+  --color-amber-400: var(--color-mark-400);
+  --color-amber-500: var(--color-mark-500);
+  --color-amber-600: var(--color-mark-600);
+  --color-amber-700: var(--color-mark-700);
+  --color-amber-800: var(--color-mark-800);
+  --color-amber-900: var(--color-mark-900);
+  --color-amber-950: var(--color-mark-950);
+  --color-yellow-50: var(--color-mark-50);
+  --color-yellow-100: var(--color-mark-100);
+  --color-yellow-200: var(--color-mark-200);
+  --color-yellow-300: var(--color-mark-300);
+  --color-yellow-400: var(--color-mark-400);
+  --color-yellow-500: var(--color-mark-500);
+  --color-yellow-600: var(--color-mark-600);
+  --color-yellow-700: var(--color-mark-700);
+  --color-yellow-800: var(--color-mark-800);
+  --color-yellow-900: var(--color-mark-900);
+  --color-yellow-950: var(--color-mark-950);
+}
+
+/* 라이트/다크에 따라 값이 바뀌는 의미 토큰 */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-gain: var(--gain);
+  --color-cost: var(--cost);
+  --color-cost-soft: var(--cost-soft);
+  --color-mark: var(--mark);
+  --color-mark-soft: var(--mark-soft);
+  --color-mark-ink: var(--mark-ink);
+}
+
+:root {
+  --paper: var(--color-neutral-50);
+  --surface: #ffffff;
+  --sunken: var(--color-neutral-100);
+  --ink: var(--color-neutral-900);
+  --ink-muted: var(--color-neutral-600);
+  --ink-subtle: var(--color-neutral-500);
+  --line: var(--color-neutral-200);
+  --line-strong: var(--color-neutral-300);
+  --accent: var(--color-gain-600);
+  --accent-hover: var(--color-gain-700);
+  --on-accent: #ffffff;
+  --accent-soft: var(--color-gain-50);
+  --accent-ink: var(--color-gain-700);
+  --gain: var(--color-gain-700);
+  --cost: var(--color-cost-600);
+  --cost-soft: var(--color-cost-50);
+  --mark: var(--color-mark-400);
+  --mark-soft: var(--color-mark-50);
+  --mark-ink: var(--color-mark-700);
+  color-scheme: light;
+}
+
+.dark {
+  --paper: var(--color-neutral-950);
+  --surface: var(--color-neutral-900);
+  --sunken: var(--color-neutral-800);
+  --ink: var(--color-neutral-100);
+  --ink-muted: var(--color-neutral-300);
+  --ink-subtle: var(--color-neutral-400);
+  --line: var(--color-neutral-800);
+  --line-strong: var(--color-neutral-700);
+  --accent: var(--color-gain-400);
+  --accent-hover: var(--color-gain-300);
+  --on-accent: var(--color-gain-950);
+  --accent-soft: color-mix(in oklch, var(--color-gain-400) 14%, transparent);
+  --accent-ink: var(--color-gain-300);
+  --gain: var(--color-gain-400);
+  --cost: var(--color-cost-400);
+  --cost-soft: color-mix(in oklch, var(--color-cost-400) 14%, transparent);
+  --mark: var(--color-mark-400);
+  --mark-soft: color-mix(in oklch, var(--color-mark-400) 14%, transparent);
+  --mark-ink: var(--color-mark-300);
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* 금액은 항상 고정폭 숫자로 정렬 */
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 @keyframes fadeIn {
   from {
     opacity: 0;
@@ -24,7 +323,7 @@
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #cbd5e1 transparent;
+  scrollbar-color: var(--color-neutral-300) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -33,16 +332,16 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background-color: #cbd5e1;
+  background-color: var(--color-neutral-300);
   border-radius: 9999px;
 }
 
 .dark * {
-  scrollbar-color: #475569 transparent;
+  scrollbar-color: var(--color-neutral-700) transparent;
 }
 
 .dark ::-webkit-scrollbar-thumb {
-  background-color: #475569;
+  background-color: var(--color-neutral-700);
 }
 
 .line-clamp-2 {

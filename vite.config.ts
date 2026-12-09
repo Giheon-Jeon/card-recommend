@@ -12,6 +12,15 @@ const PRECACHE_PATTERN = /self\.__PRECACHE_MANIFEST__\s*\|\|\s*\[[\s\S]*?\]/
 const CACHE_VERSION_PLACEHOLDER = '"__CACHE_VERSION__"'
 
 /**
+ * 설치 시점에 미리 캐시할 빌드 애셋인지 판별합니다.
+ * 글꼴(woff/woff2)은 유니코드 범위별로 잘게 나뉜 파일이 많아(Pretendard 약 90개)
+ * 프리캐시하지 않고, 실제로 쓰인 조각만 런타임(cacheFirst)에 캐시합니다.
+ */
+export function isPrecacheAsset(fileName: string): boolean {
+  return /\.(js|css|json|svg|png)$/i.test(fileName)
+}
+
+/**
  * 서비스 워커 소스에 프리캐시 URL 목록과 캐시 버전을 주입합니다.
  * 치환 대상 마커가 없으면 조용히 넘어가지 않고 빌드를 실패시킵니다.
  */
@@ -55,7 +64,7 @@ function cardTrackerPwaPlugin(): Plugin {
       if (fs.existsSync(assetsDir)) {
         const files = fs.readdirSync(assetsDir).sort()
         for (const file of files) {
-          if (/\.(js|css|json|svg|png|woff2?)$/i.test(file)) {
+          if (isPrecacheAsset(file)) {
             precacheUrls.push(`/assets/${file}`)
           }
         }

@@ -11,7 +11,7 @@ import {
   unregisterServiceWorker,
 } from "@/lib/pwa";
 import { OfflineStatusBanner } from "@/components/common/OfflineStatusBanner";
-import { injectPrecacheManifest } from "../vite.config";
+import { injectPrecacheManifest, isPrecacheAsset } from "../vite.config";
 
 describe("PWA Manifest & Service Worker Asset Verification", () => {
   it("manifest.webmanifest 파일이 유효한 JSON이며 standalone, 테마 컬러, 아이콘 설정을 포함해야 한다", () => {
@@ -23,7 +23,7 @@ describe("PWA Manifest & Service Worker Asset Verification", () => {
     expect(manifest.short_name).toBe("카드혜택트래커");
     expect(manifest.display).toBe("standalone");
     expect(manifest.start_url).toBe("/");
-    expect(manifest.theme_color).toBe("#4f46e5");
+    expect(manifest.theme_color).toBe("#f4f7f5");
     expect(Array.isArray(manifest.icons)).toBe(true);
     expect(manifest.icons.length).toBeGreaterThanOrEqual(2);
     expect(manifest.icons.some((i: { purpose?: string }) => i.purpose === "maskable")).toBe(true);
@@ -51,6 +51,13 @@ describe("injectPrecacheManifest - 빌드 시 서비스 워커 프리캐시 주�
     expect(injected).not.toContain("__CACHE_VERSION__");
     expect(injected).toContain(`const PRECACHE_URLS = ${JSON.stringify(urls)};`);
     expect(injected).toContain('const CACHE_VERSION = "deadbeef0001";');
+  });
+
+  it("글꼴 조각(woff2)은 프리캐시에서 제외하고 JS·CSS 번들은 포함해야 한다", () => {
+    expect(isPrecacheAsset("index-abc123.js")).toBe(true);
+    expect(isPrecacheAsset("index-abc123.css")).toBe(true);
+    expect(isPrecacheAsset("PretendardVariable.subset.12-xyz.woff2")).toBe(false);
+    expect(isPrecacheAsset("font.woff")).toBe(false);
   });
 
   it("치환 마커가 없는 서비스 워커는 조용히 넘어가지 않고 예외를 던져야 한다", () => {
@@ -219,7 +226,7 @@ describe("OfflineStatusBanner Component & Network Events", () => {
 
     const banner = screen.getByTestId("offline-status-banner");
     expect(banner).toBeInTheDocument();
-    expect(banner).toHaveTextContent("오프라인 모드 동작 중");
+    expect(banner).toHaveTextContent("오프라인 상태");
 
     const toggleBtn = screen.getByTestId("offline-guide-toggle-btn");
     fireEvent.click(toggleBtn);
@@ -244,7 +251,7 @@ describe("OfflineStatusBanner Component & Network Events", () => {
 
     const reconnectedBanner = screen.getByTestId("online-reconnected-banner");
     expect(reconnectedBanner).toBeInTheDocument();
-    expect(reconnectedBanner).toHaveTextContent("네트워크 연결이 복구되었습니다");
+    expect(reconnectedBanner).toHaveTextContent("다시 연결되었습니다");
 
     fireEvent.click(screen.getByTestId("dismiss-reconnected-btn"));
     expect(screen.queryByTestId("online-reconnected-banner")).not.toBeInTheDocument();

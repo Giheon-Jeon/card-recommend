@@ -1,4 +1,5 @@
 import { useState, useCallback, lazy, Suspense } from "react";
+import { LayoutGrid, WalletCards, Calculator, Keyboard, type LucideIcon } from "lucide-react";
 import { useMyCards } from "@/lib/myCards";
 import { CatalogGallery } from "@/components/catalog/CatalogGallery";
 import { GeminiApiKeyProvider } from "@/contexts/GeminiApiKeyContext";
@@ -19,19 +20,30 @@ const SimulatorPage = lazy(() =>
 function TabLoadingFallback() {
   return (
     <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
-      <div className="h-8 w-8 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
-      <p className="text-sm text-slate-500 dark:text-slate-400">페이지를 불러오는 중입니다...</p>
+      <div className="h-7 w-7 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+      <p className="text-sm text-ink-subtle">화면을 불러오는 중입니다</p>
     </div>
   );
 }
 
 type Tab = "gallery" | "myCards" | "simulator";
 
-const TABS: { id: Tab; label: string; description: string; shortcutKey: string }[] = [
-  { id: "gallery", label: "카드 갤러리", description: "국내 전체 카드 둘러보기", shortcutKey: "1" },
-  { id: "myCards", label: "내 카드", description: "담아둔 카드 모아보기", shortcutKey: "2" },
-  { id: "simulator", label: "혜택 시뮬레이터", description: "내 지출로 최적 카드 찾기", shortcutKey: "3" },
+const TABS: { id: Tab; label: string; description: string; shortcutKey: string; icon: LucideIcon }[] = [
+  { id: "gallery", label: "카드 갤러리", description: "국내 전체 카드 둘러보기", shortcutKey: "1", icon: LayoutGrid },
+  { id: "myCards", label: "내 카드", description: "담아둔 카드 모아보기", shortcutKey: "2", icon: WalletCards },
+  { id: "simulator", label: "혜택 시뮬레이터", description: "내 지출로 최적 카드 찾기", shortcutKey: "3", icon: Calculator },
 ];
+
+/** 카드 한 장을 단순화한 워드마크 심볼 */
+function BrandMark() {
+  return (
+    <svg viewBox="0 0 32 22" className="h-5 w-7 shrink-0" aria-hidden="true">
+      <rect x="0.5" y="0.5" width="31" height="21" rx="3.5" className="fill-accent" />
+      <rect x="4.5" y="7" width="7" height="5.5" rx="1.2" className="fill-mark" />
+      <rect x="4.5" y="15.5" width="14" height="1.6" rx="0.8" className="fill-on-accent" opacity="0.55" />
+    </svg>
+  );
+}
 
 function AppContent() {
   const [tab, setTab] = useState<Tab>("gallery");
@@ -62,78 +74,74 @@ function AppContent() {
   });
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+    <div className="min-h-screen bg-paper text-ink">
       <OfflineStatusBanner />
-      <div className="no-print border-b border-slate-200/80 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-6 sm:px-6">
-          <header className="flex items-start justify-between gap-4">
-            <div>
-              <h1 className="bg-gradient-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400 bg-clip-text text-2xl font-extrabold text-transparent">
-                카드 혜택 트래커
-              </h1>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-                전체 카드를 둘러보고, 내 지출 패턴에 맞는 카드를 추천받아 보세요.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={() => setIsShortcutsModalOpen(true)}
-                aria-label="키보드 단축키 도움말 열기"
-                title="키보드 단축키 안내 (?)"
-                data-testid="open-shortcuts-modal-btn"
-                className="flex h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs font-semibold text-slate-600 dark:text-slate-300 shadow-xs transition hover:border-indigo-300 dark:hover:border-indigo-500 hover:text-indigo-600 dark:hover:text-indigo-400"
-              >
-                <span className="hidden sm:inline">단축키</span>
-                <kbd className="rounded border border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5 font-mono text-[11px] font-bold">
-                  ?
-                </kbd>
-              </button>
-              <ThemeToggle />
-            </div>
-          </header>
+      {/* 주의: header에 backdrop-filter가 있으면 안쪽 fixed 탭바의 기준이 header가 되므로 sm 이상에서만 적용 */}
+      <header className="no-print sticky top-0 z-30 border-b border-line bg-paper sm:bg-paper/90 sm:backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4 sm:h-16 sm:px-6">
+          <h1 className="flex items-center gap-2.5 text-[17px] font-bold tracking-tight text-ink">
+            <BrandMark />
+            카드 혜택 트래커
+          </h1>
 
-          <nav className="flex gap-2">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                aria-keyshortcuts={t.shortcutKey}
-                onClick={() => setTab(t.id)}
-                className={`flex flex-col items-start rounded-xl px-4 py-2.5 text-left transition ${
-                  tab === t.id
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800/90 dark:text-slate-300 dark:hover:bg-slate-800"
-                }`}
-              >
-                <span className="flex items-center gap-1.5 text-sm font-semibold">
-                  {t.label}
-                  {t.id === "myCards" && myCards.ids.length > 0 && (
-                    <span
-                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
-                        tab === t.id
-                          ? "bg-white/20 text-white"
-                          : "bg-indigo-100 text-indigo-600 dark:bg-indigo-950/80 dark:text-indigo-300"
-                      }`}
-                    >
-                      {myCards.ids.length}
-                    </span>
-                  )}
-                </span>
-                <span
-                  className={`text-xs ${
-                    tab === t.id ? "text-indigo-100" : "text-slate-400 dark:text-slate-500"
+          {/* 데스크톱: 헤더 안 탭 / 모바일: 화면 하단 고정 탭바 (하나의 nav를 반응형으로 배치) */}
+          <nav
+            aria-label="주요 화면"
+            className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-3 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md sm:static sm:z-auto sm:flex sm:h-full sm:items-stretch sm:gap-1 sm:border-0 sm:bg-transparent sm:pb-0 sm:backdrop-blur-none"
+          >
+            {TABS.map((t) => {
+              const Icon = t.icon;
+              const isActive = tab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-keyshortcuts={t.shortcutKey}
+                  aria-current={isActive ? "page" : undefined}
+                  title={t.description}
+                  onClick={() => setTab(t.id)}
+                  className={`relative flex flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold transition-colors sm:flex-row sm:gap-2 sm:px-3 sm:py-0 sm:text-[15px] ${
+                    isActive ? "text-accent-ink" : "text-ink-subtle hover:text-ink"
                   }`}
                 >
-                  {t.description}
-                </span>
-              </button>
-            ))}
+                  <Icon className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" strokeWidth={isActive ? 2.4 : 2} />
+                  <span className="flex items-center gap-1.5">
+                    {t.label}
+                    {t.id === "myCards" && myCards.ids.length > 0 && (
+                      <span className="num rounded-full bg-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted sm:text-[11px]">
+                        {myCards.ids.length}
+                      </span>
+                    )}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute inset-x-6 top-0 h-0.5 rounded-full sm:inset-x-3 sm:top-auto sm:bottom-0 ${
+                      isActive ? "bg-accent" : "bg-transparent"
+                    }`}
+                  />
+                </button>
+              );
+            })}
           </nav>
-        </div>
-      </div>
 
-      <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+          <div className="ml-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsShortcutsModalOpen(true)}
+              aria-label="키보드 단축키 도움말 열기"
+              title="키보드 단축키 안내 (?)"
+              data-testid="open-shortcuts-modal-btn"
+              className="hidden h-8 items-center gap-1.5 rounded-lg px-2 text-[13px] font-medium text-ink-subtle transition-colors hover:bg-sunken hover:text-ink sm:flex"
+            >
+              <Keyboard className="h-4 w-4" aria-hidden="true" />
+              <kbd className="rounded border border-line-strong px-1 font-sans text-[11px] font-semibold">?</kbd>
+            </button>
+            <ThemeToggle />
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 sm:pt-8 sm:pb-12">
         <Suspense fallback={<TabLoadingFallback />}>
           {tab === "gallery" && <CatalogGallery myCards={myCards} />}
           {tab === "myCards" && <MyCardsPage myCards={myCards} />}
