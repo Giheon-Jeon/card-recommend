@@ -37,17 +37,17 @@ export function ErrorFallback({
     return (
       <div
         role="alert"
-        className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs text-rose-800 transition"
+        className="flex items-center justify-between gap-3 rounded-xl border border-cost/30 bg-cost-soft/90 px-3.5 py-2.5 text-xs text-rose-800 transition"
       >
         <div className="flex items-center gap-2 min-w-0">
-          <AlertTriangle className="h-4 w-4 shrink-0 text-rose-500" />
+          <AlertTriangle className="h-4 w-4 shrink-0 text-cost" />
           <span className="truncate font-medium">{displayMessage}</span>
         </div>
         {onRetry && (
           <button
             type="button"
             onClick={onRetry}
-            className="flex shrink-0 items-center gap-1 font-semibold text-rose-700 underline hover:text-rose-900 cursor-pointer"
+            className="flex shrink-0 items-center gap-1 font-semibold text-cost underline hover:text-rose-900 cursor-pointer"
           >
             <RefreshCw className="h-3 w-3" />
             다시 시도
@@ -60,22 +60,22 @@ export function ErrorFallback({
   return (
     <div
       role="alert"
-      className="rounded-2xl border border-rose-200 bg-rose-50/40 p-6 text-slate-800 shadow-xs transition-all"
+      className="rounded-2xl border border-cost/30 bg-cost-soft/40 p-6 text-ink shadow-xs transition-all"
     >
       <div className="flex items-start gap-3.5">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600 shadow-xs">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cost-soft text-cost shadow-xs">
           <AlertTriangle className="h-5 w-5" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="text-sm font-bold text-slate-900">{displayTitle}</h3>
-          <p className="mt-1 text-xs text-slate-600 leading-relaxed">{displayMessage}</p>
+          <h3 className="text-sm font-bold text-ink">{displayTitle}</h3>
+          <p className="mt-1 text-xs text-ink-muted leading-relaxed">{displayMessage}</p>
 
           {error && error.stack && (
             <div className="mt-3">
               <button
                 type="button"
                 onClick={() => setShowDetails((prev) => !prev)}
-                className="flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-700 cursor-pointer"
+                className="flex items-center gap-1 text-[11px] font-medium text-ink-subtle hover:text-ink-muted cursor-pointer"
               >
                 <span>{showDetails ? "상세 정보 접기" : "오류 상세 정보 보기"}</span>
                 {showDetails ? (

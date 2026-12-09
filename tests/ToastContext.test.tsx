@@ -187,7 +187,7 @@ describe("ToastContext & ToastProvider", () => {
     }).not.toThrow();
   });
 
-  it("토스트 렌더링 시 다크모드 대응 스타일 클래스가 적용되어야 한다", () => {
+  it("토스트는 라이트/다크에 따라 값이 바뀌는 의미 토큰 클래스로 렌더링되어야 한다", () => {
     render(
       <ToastProvider>
         <TestToastConsumer />
@@ -196,8 +196,9 @@ describe("ToastContext & ToastProvider", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "성공 알림" }));
     const toastItem = screen.getByRole("status");
-    expect(toastItem.className).toContain("dark:border-emerald-800/80");
-    expect(toastItem.className).toContain("dark:bg-emerald-950/95");
-    expect(toastItem.className).toContain("dark:text-emerald-200");
+    // bg-surface/text-ink/border-line-strong은 .dark에서 CSS 변수 값이 바뀌어 별도 dark: 클래스가 필요 없음
+    expect(toastItem.className).toContain("bg-surface");
+    expect(toastItem.className).toContain("text-ink");
+    expect(toastItem.className).toContain("border-line-strong");
   });
 });
