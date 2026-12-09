@@ -11,6 +11,7 @@ import { CardList } from "@/components/CardList";
 import { RecommendationResult } from "@/components/RecommendationResult";
 import { SpendingImporter } from "@/components/SpendingImporter";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { ResultSummary } from "@/components/ResultSummary";
 
 const ALL_CARD_TYPES: CardType[] = ["credit", "check"];
 /** 카드 비교 테이블에 표시할 "전체 카드" 모드의 최대 행 수 (전체 카탈로그를 다 그리면 느려지므로 상위 N개만 표시) */
@@ -79,91 +80,94 @@ export function SimulatorPage({ myCards, onGoToGallery }: SimulatorPageProps) {
   };
 
   const showEmptyState = scope === "myCards" && myCards.ids.length === 0;
+  const monthlySpend = Object.values(spending).reduce((sum, v) => sum + (v || 0), 0);
+
+  const scopeButton = (value: SimulatorScope, label: string) => (
+    <button
+      type="button"
+      aria-pressed={scope === value}
+      onClick={() => setScope(value)}
+      className={`h-9 flex-1 rounded-md px-4 text-sm font-semibold transition-colors sm:flex-none ${
+        scope === value ? "bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink-subtle hover:text-ink"
+      }`}
+    >
+      {label}
+    </button>
+  );
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap gap-2 rounded-xl bg-slate-100 p-1">
-        <button
-          type="button"
-          onClick={() => setScope("myCards")}
-          className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            scope === "myCards"
-              ? "bg-white text-indigo-600 shadow-sm"
-              : "text-slate-500 hover:text-slate-700"
-          }`}
-        >
-          내 카드 중 추천
-        </button>
-        <button
-          type="button"
-          onClick={() => setScope("all")}
-          className={`flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition ${
-            scope === "all"
-              ? "bg-white text-indigo-600 shadow-sm"
-              : "text-slate-500 hover:text-slate-700"
-          }`}
-        >
-          전체 카드 중 추천
-        </button>
+    // 모바일 하단 결과 요약 바(약 4rem)가 마지막 내용을 가리지 않도록 여백 확보
+    <div className="flex flex-col gap-6 pb-16 lg:pb-0">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-0.5 rounded-lg bg-sunken p-0.5">
+          {scopeButton("myCards", "내 카드 중 추천")}
+          {scopeButton("all", "전체 카드 중 추천")}
+        </div>
+        {!showEmptyState && (
+          <p className="no-print text-[13px] text-ink-subtle">
+            {scope === "myCards" ? (
+              <>
+                내가 담은 <strong className="font-semibold text-ink">{myCards.ids.length}개 카드</strong>를 비교합니다.
+              </>
+            ) : (
+              <>
+                전체 <strong className="font-semibold text-ink">{allCardObjects.length.toLocaleString()}개 카드</strong>를
+                비교하고, 순혜택 상위 {ALL_CARDS_DISPLAY_LIMIT}개를 표로 보여줍니다.
+              </>
+            )}
+          </p>
+        )}
       </div>
 
       {showEmptyState ? (
-        <div className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center shadow-sm">
-          <div className="flex h-16 w-16 items-center justify-center rounded-full bg-indigo-50 text-3xl">
-            💳
-          </div>
-          <div>
-            <h3 className="text-base font-bold text-slate-800">시뮬레이션할 카드가 없습니다</h3>
-            <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-400">
-              카드 갤러리 탭에서 분석 및 비교하고 싶은 카드를 먼저 담거나, "전체 카드 중 추천"을 선택해 보세요.
-            </p>
-          </div>
+        <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line-strong px-6 py-16 text-center">
+          <h3 className="text-[15px] font-semibold text-ink">시뮬레이션할 카드가 없습니다</h3>
+          <p className="max-w-sm text-sm leading-relaxed text-ink-subtle">
+            카드 갤러리에서 비교하고 싶은 카드를 먼저 담거나, &quot;전체 카드 중 추천&quot;을 선택해 보세요.
+          </p>
           <button
             type="button"
             onClick={onGoToGallery}
-            className="mt-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 transition"
+            className="mt-2 h-10 rounded-lg bg-accent px-5 text-sm font-bold text-on-accent transition-colors hover:bg-accent-hover"
           >
             카드 갤러리로 이동하기
           </button>
         </div>
       ) : (
         <>
-          <div className="no-print rounded-xl border border-indigo-100 bg-indigo-50/50 p-4 text-sm text-indigo-800">
-            {scope === "myCards" ? (
-              <>
-                ✨ 내가 담은 <strong>{myCards.ids.length}개 카드</strong>의 혜택 정보가 시뮬레이션용으로 분석/반영되었습니다.
-              </>
-            ) : (
-              <>
-                ✨ 등록된 전체 <strong>{allCardObjects.length}개 카드</strong>를 대상으로 분석했습니다. 순혜택 상위{" "}
-                {ALL_CARDS_DISPLAY_LIMIT}개만 표시됩니다.
-              </>
-            )}
+          {/* 입력(왼쪽)과 결과 요약(오른쪽)을 나란히: 금액을 바꾸면 결과가 바로 옆에서 바뀜 */}
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="flex min-w-0 flex-col gap-6">
+              <SpendingSimulator
+                categories={categories}
+                spending={spending}
+                onChange={updateCategory}
+                onReset={resetSpending}
+                onApplyPreset={applyPreset}
+              />
+              <div className="no-print">
+                <ErrorBoundary
+                  fallbackTitle="지출 내역 가져오기 오류"
+                  fallbackMessage="지출 내역 가져오기 컴포넌트를 불러오는 중 오류가 발생했습니다. 다시 시도해 주세요."
+                >
+                  <SpendingImporter categories={categories} onImport={applyImportedItems} />
+                </ErrorBoundary>
+              </div>
+            </div>
+            <ResultSummary ranked={ranked} monthlySpend={monthlySpend} detailsId="recommendation-details" />
           </div>
-          <div className="no-print">
-            <ErrorBoundary
-              fallbackTitle="지출 내역 가져오기 오류"
-              fallbackMessage="지출 내역 가져오기 컴포넌트를 불러오는 중 오류가 발생했습니다. 다시 시도해 주세요."
-            >
-              <SpendingImporter categories={categories} onImport={applyImportedItems} />
-            </ErrorBoundary>
+
+          <div id="recommendation-details" className="scroll-mt-24">
+            <RecommendationResult
+              ranked={ranked}
+              categoryWinners={categoryWinners}
+              categories={categories}
+              portfolioResult={portfolioResult}
+              myCardIds={myCards.ids}
+              onAddCards={handleAddPortfolioCards}
+              monthlySpend={monthlySpend}
+            />
           </div>
-          <SpendingSimulator
-            categories={categories}
-            spending={spending}
-            onChange={updateCategory}
-            onReset={resetSpending}
-            onApplyPreset={applyPreset}
-          />
-          <RecommendationResult
-            ranked={ranked}
-            categoryWinners={categoryWinners}
-            categories={categories}
-            portfolioResult={portfolioResult}
-            myCardIds={myCards.ids}
-            onAddCards={handleAddPortfolioCards}
-            monthlySpend={Object.values(spending).reduce((sum, v) => sum + (v || 0), 0)}
-          />
           <div className="no-print">
             <CardList
               evaluations={rankedForDisplay}

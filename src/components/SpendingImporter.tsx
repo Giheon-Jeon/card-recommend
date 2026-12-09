@@ -535,15 +535,15 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
   };
 
   return (
-    <section className="relative rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-300 hover:shadow-md">
+    <section className="relative rounded-2xl border border-line bg-surface p-6 shadow-sm transition-all duration-300 hover:shadow-md">
       {/* Header */}
-      <div className="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
+      <div className="flex flex-col justify-between gap-4 border-b border-line pb-4 sm:flex-row sm:items-center">
         <div>
-          <h2 className="flex items-center gap-2 text-xl font-bold text-slate-800">
-            <Zap className="h-5 w-5 text-indigo-500 fill-indigo-100" />
+          <h2 className="flex items-center gap-2 text-xl font-bold text-ink">
+            <Zap className="h-5 w-5 text-accent-ink fill-indigo-100" />
             외부 지출 내역 가져오기
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-ink-subtle">
             결제 문자 내역이나 영수증 이미지를 업로드하여 이번 달 지출 금액을 원클릭으로 정리하세요.
           </p>
         </div>
@@ -553,9 +553,9 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
             type="button"
             onClick={() => setIsRulesModalOpen(true)}
             aria-label="가맹점 자동 분류 규칙 설정"
-            className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 text-xs font-bold text-slate-700 shadow-2xs transition-all duration-200 hover:border-indigo-300 hover:bg-white hover:text-indigo-600 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20"
+            className="flex items-center gap-1.5 rounded-xl border border-line bg-sunken/80 px-3 py-2 text-xs font-bold text-ink-muted shadow-2xs transition-all duration-200 hover:border-indigo-300 hover:bg-surface hover:text-accent-ink focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20"
           >
-            <SlidersHorizontal className="h-3.5 w-3.5 text-indigo-500" />
+            <SlidersHorizontal className="h-3.5 w-3.5 text-accent-ink" />
             <span>분류 규칙 사전</span>
           </button>
 
@@ -570,11 +570,11 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
       </div>
 
       {/* Tabs */}
-      <div className="mt-4 flex gap-1 rounded-xl bg-slate-100/70 p-1">
+      <div className="mt-4 flex gap-1 rounded-xl bg-sunken/70 p-1">
         <button
           onClick={() => { setActiveTab("demo"); setAnalysisError(null); }}
           className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition-all duration-200 ${
-            activeTab === "demo" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            activeTab === "demo" ? "bg-surface text-accent-ink shadow-sm" : "text-ink-subtle hover:text-ink"
           }`}
         >
           <HelpCircle className="h-3.5 w-3.5" />
@@ -583,7 +583,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
         <button
           onClick={() => { setActiveTab("csv"); setAnalysisError(null); }}
           className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition-all duration-200 ${
-            activeTab === "csv" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            activeTab === "csv" ? "bg-surface text-accent-ink shadow-sm" : "text-ink-subtle hover:text-ink"
           }`}
         >
           <FileSpreadsheet className="h-3.5 w-3.5" />
@@ -592,7 +592,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
         <button
           onClick={() => { setActiveTab("text"); setAnalysisError(null); }}
           className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition-all duration-200 ${
-            activeTab === "text" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            activeTab === "text" ? "bg-surface text-accent-ink shadow-sm" : "text-ink-subtle hover:text-ink"
           }`}
         >
           <FileText className="h-3.5 w-3.5" />
@@ -601,7 +601,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
         <button
           onClick={() => { setActiveTab("image"); setAnalysisError(null); }}
           className={`flex-1 flex items-center justify-center gap-1.5 rounded-lg py-2.5 text-xs font-bold transition-all duration-200 ${
-            activeTab === "image" ? "bg-white text-indigo-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            activeTab === "image" ? "bg-surface text-accent-ink shadow-sm" : "text-ink-subtle hover:text-ink"
           }`}
         >
           <Upload className="h-3.5 w-3.5" />
@@ -614,66 +614,66 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
         {/* DEMO TAB */}
         {activeTab === "demo" && (
           <div className="space-y-4">
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-ink-subtle">
               API Key 없이도 이미 생성된 고화질 모의 영수증, 결제 내역 텍스트, 카드사 CSV 명세서 데이터를 분석해 볼 수 있습니다. 클릭하면 즉각 분석 시뮬레이션이 진행됩니다.
             </p>
             <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
               <button
                 onClick={() => handleRunDemo("batch")}
-                className="group flex flex-col items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50/40 p-4 transition-all duration-250 hover:border-indigo-400 hover:bg-indigo-50/70 text-center"
+                className="group flex flex-col items-center justify-center rounded-xl border border-line-strong bg-accent-soft/40 p-4 transition-all duration-250 hover:border-indigo-400 hover:bg-accent-soft/70 text-center"
               >
-                <div className="mb-2.5 flex h-20 w-16 items-center justify-center rounded-md border border-dashed border-indigo-300 bg-white text-indigo-600 group-hover:scale-105 transition-transform shadow-sm">
+                <div className="mb-2.5 flex h-20 w-16 items-center justify-center rounded-md border border-dashed border-indigo-300 bg-surface text-accent-ink group-hover:scale-105 transition-transform shadow-sm">
                   <div className="flex -space-x-2">
-                    <Upload className="h-5 w-5 text-indigo-600" />
+                    <Upload className="h-5 w-5 text-accent-ink" />
                     <Upload className="h-5 w-5 text-indigo-400" />
                   </div>
                 </div>
                 <span className="text-xs font-bold text-indigo-900">다중 영수증(3장)</span>
-                <span className="mt-1 text-[10px] text-indigo-600 font-medium">배치 큐 & 중복 감지</span>
+                <span className="mt-1 text-[10px] text-accent-ink font-medium">배치 큐 & 중복 감지</span>
               </button>
 
               <button
                 onClick={() => handleRunDemo("csv")}
-                className="group flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-all duration-250 hover:border-emerald-300 hover:bg-emerald-50/20 text-center"
+                className="group flex flex-col items-center justify-center rounded-xl border border-line bg-sunken/50 p-4 transition-all duration-250 hover:border-emerald-300 hover:bg-accent-soft/20 text-center"
               >
-                <div className="mb-2.5 flex h-20 w-16 items-center justify-center rounded-md border border-dashed border-emerald-300 bg-white text-emerald-600 group-hover:scale-105 transition-transform shadow-sm">
+                <div className="mb-2.5 flex h-20 w-16 items-center justify-center rounded-md border border-dashed border-emerald-300 bg-surface text-gain group-hover:scale-105 transition-transform shadow-sm">
                   <FileSpreadsheet className="h-7 w-7" />
                 </div>
-                <span className="text-xs font-bold text-slate-700">카드사 CSV 명세서</span>
-                <span className="mt-1 text-[10px] text-slate-400">신한/현대/삼성 등 (모의 5건)</span>
+                <span className="text-xs font-bold text-ink-muted">카드사 CSV 명세서</span>
+                <span className="mt-1 text-[10px] text-ink-subtle">신한/현대/삼성 등 (모의 5건)</span>
               </button>
 
               <button
                 onClick={() => handleRunDemo("cafe")}
-                className="group flex flex-col items-center rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-all duration-250 hover:border-indigo-300 hover:bg-indigo-50/20 text-center"
+                className="group flex flex-col items-center rounded-xl border border-line bg-sunken/50 p-4 transition-all duration-250 hover:border-indigo-300 hover:bg-accent-soft/20 text-center"
               >
-                <div className="relative mb-2.5 h-20 w-16 overflow-hidden rounded-md border border-slate-300 bg-white shadow-sm transition-transform duration-200 group-hover:scale-105">
+                <div className="relative mb-2.5 h-20 w-16 overflow-hidden rounded-md border border-line-strong bg-surface shadow-sm transition-transform duration-200 group-hover:scale-105">
                   <img src="/demo/cafe-receipt.jpg" alt="Cafe Receipt" className="h-full w-full object-cover" />
                 </div>
-                <span className="text-xs font-bold text-slate-700">커피 전문점 영수증</span>
-                <span className="mt-1 text-[10px] text-slate-400">카페/디저트 (16,000원)</span>
+                <span className="text-xs font-bold text-ink-muted">커피 전문점 영수증</span>
+                <span className="mt-1 text-[10px] text-ink-subtle">카페/디저트 (16,000원)</span>
               </button>
 
               <button
                 onClick={() => handleRunDemo("convenience")}
-                className="group flex flex-col items-center rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-all duration-250 hover:border-indigo-300 hover:bg-indigo-50/20 text-center"
+                className="group flex flex-col items-center rounded-xl border border-line bg-sunken/50 p-4 transition-all duration-250 hover:border-indigo-300 hover:bg-accent-soft/20 text-center"
               >
-                <div className="relative mb-2.5 h-20 w-16 overflow-hidden rounded-md border border-slate-300 bg-white shadow-sm transition-transform duration-200 group-hover:scale-105">
+                <div className="relative mb-2.5 h-20 w-16 overflow-hidden rounded-md border border-line-strong bg-surface shadow-sm transition-transform duration-200 group-hover:scale-105">
                   <img src="/demo/convenience-receipt.jpg" alt="Convenience Receipt" className="h-full w-full object-cover" />
                 </div>
-                <span className="text-xs font-bold text-slate-700">편의점 간식 영수증</span>
-                <span className="mt-1 text-[10px] text-slate-400">편의점 (6,900원)</span>
+                <span className="text-xs font-bold text-ink-muted">편의점 간식 영수증</span>
+                <span className="mt-1 text-[10px] text-ink-subtle">편의점 (6,900원)</span>
               </button>
 
               <button
                 onClick={() => handleRunDemo("text")}
-                className="group flex flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50/50 p-4 transition-all duration-250 hover:border-indigo-300 hover:bg-indigo-50/20 text-center"
+                className="group flex flex-col items-center justify-center rounded-xl border border-line bg-sunken/50 p-4 transition-all duration-250 hover:border-indigo-300 hover:bg-accent-soft/20 text-center"
               >
-                <div className="mb-2.5 flex h-20 w-16 items-center justify-center rounded-md border border-dashed border-slate-300 bg-white text-indigo-500 group-hover:text-indigo-600 shadow-sm">
+                <div className="mb-2.5 flex h-20 w-16 items-center justify-center rounded-md border border-dashed border-line-strong bg-surface text-accent-ink group-hover:text-accent-ink shadow-sm">
                   <FileText className="h-7 w-7" />
                 </div>
-                <span className="text-xs font-bold text-slate-700">이용 문자 내역</span>
-                <span className="mt-1 text-[10px] text-slate-400">쇼핑, 식비, 교통 등 (다중)</span>
+                <span className="text-xs font-bold text-ink-muted">이용 문자 내역</span>
+                <span className="mt-1 text-[10px] text-ink-subtle">쇼핑, 식비, 교통 등 (다중)</span>
               </button>
             </div>
           </div>
@@ -686,10 +686,10 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
               value={textInput}
               onChange={(e) => setTextInput(e.target.value)}
               placeholder="예시:&#10;[신한체크승인] 전기헌 08/23 14:15 GS25강남역점 4,500원&#10;[현대카드] 전기헌 08/22 19:30 스타벅스 12,000원 일시불&#10;카카오택시 결제금액 16,800원"
-              className="h-32 w-full rounded-xl border border-slate-200 p-3 text-xs leading-relaxed focus:border-indigo-500 focus:outline-none"
+              className="h-32 w-full rounded-xl border border-line p-3 text-xs leading-relaxed focus:border-indigo-500 focus:outline-none"
             />
             <div className="flex justify-between items-center">
-              <span className="text-[11px] text-slate-400">
+              <span className="text-[11px] text-ink-subtle">
                 {savedApiKey.trim()
                   ? "✨ Gemini AI 분석기가 텍스트를 문맥 분석합니다."
                   : "💡 API Key 미등록 시, 기본 키워드 매칭 규칙으로 간단 파싱합니다."}
@@ -719,10 +719,10 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
         {activeTab === "csv" && (
           <div className="space-y-4">
             {/* 카드사 지원 배지 안내 */}
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
-              <span className="font-semibold text-slate-600">8대 카드사 자동 지원:</span>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-subtle">
+              <span className="font-semibold text-ink-muted">8대 카드사 자동 지원:</span>
               {["신한", "현대", "삼성", "KB국민", "롯데", "우리", "하나", "NH농협", "토스/뱅샐"].map((name) => (
-                <span key={name} className="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
+                <span key={name} className="rounded-md bg-sunken px-2 py-0.5 font-medium text-ink-muted">
                   {name}
                 </span>
               ))}
@@ -747,31 +747,31 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                   onClick={() => csvInputRef.current?.click()}
                   className={`flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                     isCsvDragOver
-                      ? "border-indigo-500 bg-indigo-50/20 scale-[0.98]"
-                      : "border-slate-300 hover:border-indigo-400 hover:bg-slate-50/50"
+                      ? "border-indigo-500 bg-accent-soft/20 scale-[0.98]"
+                      : "border-line-strong hover:border-indigo-400 hover:bg-sunken/50"
                   }`}
                 >
-                  <FileSpreadsheet className="h-8 w-8 text-slate-400 mb-2 group-hover:text-indigo-500" />
-                  <p className="text-xs font-bold text-slate-700">카드사 결제 내역 엑셀(.xlsx/.xls) 및 CSV 파일 업로드</p>
-                  <p className="mt-1 text-[10px] text-slate-400">엑셀 최대 10MB, CSV 최대 5MB, UTF-8 및 EUC-KR(CP949) 자동 감지</p>
+                  <FileSpreadsheet className="h-8 w-8 text-ink-subtle mb-2 group-hover:text-accent-ink" />
+                  <p className="text-xs font-bold text-ink-muted">카드사 결제 내역 엑셀(.xlsx/.xls) 및 CSV 파일 업로드</p>
+                  <p className="mt-1 text-[10px] text-ink-subtle">엑셀 최대 10MB, CSV 최대 5MB, UTF-8 및 EUC-KR(CP949) 자동 감지</p>
                 </button>
               </>
             ) : (
-              <div className="flex flex-col sm:flex-row gap-4 items-center rounded-xl border border-slate-200 p-3 bg-slate-50/30">
-                <div className="flex h-20 w-18 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-600 shadow-xs">
+              <div className="flex flex-col sm:flex-row gap-4 items-center rounded-xl border border-line p-3 bg-sunken/30">
+                <div className="flex h-20 w-18 items-center justify-center rounded-lg border border-accent/30 bg-accent-soft text-gain shadow-xs">
                   <FileSpreadsheet className="h-8 w-8" />
                 </div>
                 <div className="flex-1 w-full text-center sm:text-left space-y-2">
-                  <div className="text-xs font-semibold text-slate-700 truncate">
+                  <div className="text-xs font-semibold text-ink-muted truncate">
                     파일 준비됨: {selectedCsvFile.name}
                   </div>
-                  <div className="text-[10px] text-slate-400">
+                  <div className="text-[10px] text-ink-subtle">
                     크기: {(selectedCsvFile.size / 1024).toFixed(1)} KB
                   </div>
                   <div className="flex gap-2 justify-center sm:justify-start">
                     <button
                       onClick={clearCsvFile}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-[10px] font-semibold text-slate-600 bg-white hover:bg-slate-50"
+                      className="rounded-lg border border-line-strong px-3 py-1.5 text-[10px] font-semibold text-ink-muted bg-surface hover:bg-sunken"
                     >
                       파일 교체
                     </button>
@@ -797,8 +797,8 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
               </div>
             )}
 
-            <div className="flex items-start gap-2 rounded-xl bg-slate-50 border border-slate-200 p-3 text-[11px] text-slate-600 leading-relaxed">
-              <HelpCircle className="h-4 w-4 text-indigo-500 shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2 rounded-xl bg-sunken border border-line p-3 text-[11px] text-ink-muted leading-relaxed">
+              <HelpCircle className="h-4 w-4 text-accent-ink shrink-0 mt-0.5" />
               <div>
                 주요 8개 카드사(신한, 현대, 삼성, KB국민, 롯데, 우리, 하나, NH농협 등)에서 내려받은 엑셀(.xlsx/.xls) 또는 CSV 파일을 그대로 업로드하세요. 가맹점명, 승인금액 및 환불/취소 내역을 자동으로 판별하여 카테고리별로 정형화합니다.
               </div>
@@ -829,23 +829,23 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                 onClick={() => fileInputRef.current?.click()}
                 className={`flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center cursor-pointer transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 ${
                   isDragOver
-                    ? "border-indigo-500 bg-indigo-50/20 scale-[0.98]"
-                    : "border-slate-300 hover:border-indigo-400 hover:bg-slate-50/50"
+                    ? "border-indigo-500 bg-accent-soft/20 scale-[0.98]"
+                    : "border-line-strong hover:border-indigo-400 hover:bg-sunken/50"
                 }`}
               >
-                <Upload className="h-8 w-8 text-slate-400 mb-2 group-hover:text-indigo-500" />
-                <p className="text-xs font-bold text-slate-700">
+                <Upload className="h-8 w-8 text-ink-subtle mb-2 group-hover:text-accent-ink" />
+                <p className="text-xs font-bold text-ink-muted">
                   영수증 이미지 다중 일괄 업로드 (최대 {MAX_BATCH_RECEIPT_COUNT}장)
                 </p>
-                <p className="mt-1 text-[10px] text-slate-400">최대 10MB, JPG/PNG/WebP 지원</p>
+                <p className="mt-1 text-[10px] text-ink-subtle">최대 10MB, JPG/PNG/WebP 지원</p>
               </button>
             ) : (
-              <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/30 p-4">
+              <div className="space-y-3 rounded-xl border border-line bg-sunken/30 p-4">
                 {/* 큐 상단 컨트롤 바 */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold text-slate-700">영수증 대기 큐</span>
-                    <span className="rounded-md bg-indigo-100 px-2 py-0.5 text-[11px] font-extrabold text-indigo-700">
+                    <span className="text-xs font-bold text-ink-muted">영수증 대기 큐</span>
+                    <span className="rounded-md bg-accent-soft px-2 py-0.5 text-[11px] font-extrabold text-accent-ink">
                       {receiptQueue.length} / {MAX_BATCH_RECEIPT_COUNT}장
                     </span>
                   </div>
@@ -856,7 +856,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
                         disabled={isAnalyzing}
-                        className="flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 disabled:opacity-50"
+                        className="flex items-center gap-1 rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink-muted shadow-2xs hover:bg-sunken disabled:opacity-50"
                       >
                         <Plus className="h-3 w-3" />
                         영수증 추가
@@ -866,7 +866,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                       type="button"
                       onClick={clearFile}
                       disabled={isAnalyzing}
-                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 shadow-2xs hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50"
+                      className="rounded-lg border border-line-strong bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink-muted shadow-2xs hover:bg-cost-soft hover:text-cost disabled:opacity-50"
                     >
                       전체 비우기
                     </button>
@@ -875,7 +875,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
 
                 {/* 프로그레스 바 (분석 진행 중이거나 일부 완료되었을 때) */}
                 {(isAnalyzing || batchProgress.completed > 0) && (
-                  <div className="space-y-1.5 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
+                  <div className="space-y-1.5 rounded-lg border border-line bg-accent-soft/40 p-3">
                     <div className="flex items-center justify-between text-xs font-bold text-indigo-900">
                       <span>분석 진행 상태</span>
                       <span>
@@ -887,7 +887,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                       </span>
                     </div>
 
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-indigo-100">
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-accent-soft">
                       <div
                         className="h-full bg-indigo-600 transition-all duration-300 ease-out"
                         style={{
@@ -901,7 +901,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                     </div>
 
                     {isAnalyzing && batchProgress.currentName && (
-                      <p className="text-[10px] text-indigo-600 animate-pulse truncate">
+                      <p className="text-[10px] text-accent-ink animate-pulse truncate">
                         현재 분석 중: {batchProgress.currentName} (Gemini AI Vision)
                       </p>
                     )}
@@ -913,18 +913,18 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                   {receiptQueue.map((item, idx) => (
                     <div
                       key={item.id}
-                      className={`relative flex items-center gap-3 rounded-lg border p-2.5 bg-white shadow-2xs transition-all ${
+                      className={`relative flex items-center gap-3 rounded-lg border p-2.5 bg-surface shadow-2xs transition-all ${
                         item.status === "processing"
                           ? "border-indigo-400 ring-2 ring-indigo-500/10"
                           : item.status === "error"
-                          ? "border-rose-300 bg-rose-50/20"
+                          ? "border-rose-300 bg-cost-soft/20"
                           : item.status === "completed"
-                          ? "border-emerald-300 bg-emerald-50/20"
-                          : "border-slate-200"
+                          ? "border-emerald-300 bg-accent-soft/20"
+                          : "border-line"
                       }`}
                     >
                       {/* 썸네일 */}
-                      <div className="relative h-14 w-12 shrink-0 overflow-hidden rounded-md border border-slate-200 bg-slate-100 flex items-center justify-center">
+                      <div className="relative h-14 w-12 shrink-0 overflow-hidden rounded-md border border-line bg-sunken flex items-center justify-center">
                         {item.previewUrl ? (
                           <img
                             src={item.previewUrl}
@@ -932,41 +932,41 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                             className="h-full w-full object-cover"
                           />
                         ) : (
-                          <Upload className="h-5 w-5 text-slate-400" />
+                          <Upload className="h-5 w-5 text-ink-subtle" />
                         )}
                       </div>
 
                       {/* 정보 및 상태 */}
                       <div className="flex-1 min-w-0 space-y-1">
-                        <div className="text-xs font-semibold text-slate-700 truncate" title={item.file.name}>
+                        <div className="text-xs font-semibold text-ink-muted truncate" title={item.file.name}>
                           파일 준비됨: {item.file.name}
                         </div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-ink-subtle">
                           크기: {(item.file.size / 1024).toFixed(1)} KB
                         </div>
 
                         {/* 상태 뱃지 */}
                         <div className="flex items-center gap-1.5 pt-0.5">
                           {item.status === "pending" && (
-                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] font-bold text-slate-600">
+                            <span className="rounded bg-sunken px-1.5 py-0.5 text-[9px] font-bold text-ink-muted">
                               대기중
                             </span>
                           )}
                           {item.status === "processing" && (
-                            <span className="inline-flex items-center gap-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[9px] font-bold text-indigo-700 animate-pulse">
+                            <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold text-accent-ink animate-pulse">
                               <RefreshCw className="h-2.5 w-2.5 animate-spin" />
                               분석중
                             </span>
                           )}
                           {item.status === "completed" && (
-                            <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">
+                            <span className="inline-flex items-center gap-1 rounded bg-accent-soft px-1.5 py-0.5 text-[9px] font-bold text-gain">
                               <CheckCircle2 className="h-2.5 w-2.5" />
                               {item.parsedItems?.length || 0}건 완료
                             </span>
                           )}
                           {item.status === "error" && (
                             <div className="flex items-center gap-1">
-                              <span className="inline-flex items-center gap-0.5 rounded bg-rose-100 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">
+                              <span className="inline-flex items-center gap-0.5 rounded bg-cost-soft px-1.5 py-0.5 text-[9px] font-bold text-cost">
                                 <AlertTriangle className="h-2.5 w-2.5" />
                                 실패
                               </span>
@@ -974,7 +974,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                                 type="button"
                                 onClick={() => handleRetryItem(item.id)}
                                 disabled={isAnalyzing}
-                                className="inline-flex items-center gap-0.5 rounded border border-rose-200 bg-white px-1.5 py-0.5 text-[9px] font-bold text-rose-600 hover:bg-rose-50"
+                                className="inline-flex items-center gap-0.5 rounded border border-cost/30 bg-surface px-1.5 py-0.5 text-[9px] font-bold text-cost hover:bg-cost-soft"
                               >
                                 <RotateCcw className="h-2.5 w-2.5" />
                                 재시도
@@ -984,7 +984,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                         </div>
 
                         {item.errorMessage && (
-                          <p className="text-[9px] text-rose-600 truncate" title={item.errorMessage}>
+                          <p className="text-[9px] text-cost truncate" title={item.errorMessage}>
                             {item.errorMessage}
                           </p>
                         )}
@@ -996,7 +996,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                           type="button"
                           onClick={() => handleRemoveQueueItem(item.id)}
                           aria-label="영수증 항목 삭제"
-                          className="shrink-0 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                          className="shrink-0 rounded p-1 text-ink-subtle hover:bg-sunken hover:text-ink-muted"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -1006,8 +1006,8 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                 </div>
 
                 {/* 하단 분석 트리거 버튼 */}
-                <div className="flex items-center justify-between border-t border-slate-100 pt-3">
-                  <div className="text-[11px] text-slate-400">
+                <div className="flex items-center justify-between border-t border-line pt-3">
+                  <div className="text-[11px] text-ink-subtle">
                     순차 처리 파이프라인으로 Rate Limit을 방지합니다.
                   </div>
 
@@ -1016,7 +1016,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
                       <button
                         type="button"
                         onClick={handleAbortBatch}
-                        className="flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                        className="flex items-center gap-1.5 rounded-lg border border-rose-300 bg-cost-soft px-3.5 py-2 text-xs font-bold text-cost hover:bg-cost-soft"
                       >
                         <X className="h-3.5 w-3.5" />
                         분석 중단
@@ -1038,8 +1038,8 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
             )}
 
             {!savedApiKey.trim() && (
-              <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3.5 text-[11px] text-amber-800 leading-relaxed">
-                <AlertCircle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2 rounded-xl bg-mark-soft border border-mark/40 p-3.5 text-[11px] text-mark-ink leading-relaxed">
+                <AlertCircle className="h-4 w-4 text-mark-ink shrink-0 mt-0.5" />
                 <div>
                   <strong>알림:</strong> 이미지 OCR 분석을 실행하려면 **Gemini API Key** 등록이 필요합니다. 우측 상단의 <strong>Gemini API 설정</strong> 버튼을 눌러 키를 입력해 주세요. (또는 <strong>체험용 데모</strong> 탭을 클릭하여 미리 준비된 영수증으로 빠르게 연동 테스트를 진행할 수 있습니다.)
                 </div>
@@ -1051,7 +1051,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
 
       {/* Analysis Error Warning */}
       {analysisError && (
-        <div className="mt-4 flex items-center gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-xs text-red-700">
+        <div className="mt-4 flex items-center gap-2 rounded-xl bg-cost-soft border border-cost/30 p-3 text-xs text-red-700">
           <AlertCircle className="h-4 w-4 text-red-600 shrink-0" />
           <span>{analysisError}</span>
         </div>
@@ -1059,11 +1059,11 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
 
       {/* Shimmer loading when analyzing */}
       {isAnalyzing && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-2xl bg-white/80 backdrop-blur-xs">
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-2xl bg-surface/80 backdrop-blur-xs">
           <div className="flex flex-col items-center gap-3">
-            <RefreshCw className="h-8 w-8 text-indigo-600 animate-spin" />
-            <div className="text-sm font-bold text-slate-800 animate-pulse">지출 내역 분석 및 카테고리 매핑 중...</div>
-            <div className="text-[10px] text-slate-500">{GEMINI_MODEL_LABEL} AI가 지출 항목을 파싱하고 있습니다.</div>
+            <RefreshCw className="h-8 w-8 text-accent-ink animate-spin" />
+            <div className="text-sm font-bold text-ink animate-pulse">지출 내역 분석 및 카테고리 매핑 중...</div>
+            <div className="text-[10px] text-ink-subtle">{GEMINI_MODEL_LABEL} AI가 지출 항목을 파싱하고 있습니다.</div>
           </div>
         </div>
       )}

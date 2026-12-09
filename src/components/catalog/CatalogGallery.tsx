@@ -188,7 +188,7 @@ export function CatalogGallery({ myCards }: CatalogGalleryProps) {
           )}
         </div>
 
-        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+        <div className="-mx-4 flex items-center gap-2 relative overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
           <select
             aria-label="카드사"
             value={issuer}

@@ -63,7 +63,7 @@ export function CardDetailModal({
         className="fixed inset-0 h-full w-full bg-slate-900/50 backdrop-blur-sm -z-10 cursor-default border-none"
       />
       <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface dark:border dark:border-slate-800 shadow-2xl animate-[popIn_0.18s_ease-out]">
-        <div className="relative flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100 dark:from-slate-800/80 dark:to-slate-800/40 px-6 py-8">
+        <div className="relative flex items-center justify-center bg-sunken px-6 py-8">
           <button
             type="button"
             onClick={onClose}
@@ -80,7 +80,7 @@ export function CardDetailModal({
               className="max-h-40 w-auto object-contain drop-shadow-lg"
             />
           ) : (
-            <div className="flex h-32 w-52 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-400 to-violet-500 text-sm font-medium text-white/90">
+            <div className="flex h-32 w-52 items-center justify-center rounded-xl bg-surface text-sm font-medium text-ink-subtle">
               이미지 없음
             </div>
           )}
@@ -126,7 +126,7 @@ export function CardDetailModal({
           {bepAnalysis && (
             <section
               aria-label="연간 순혜택 및 연회비 회수 분기점 지표"
-              className="flex flex-col gap-2.5 rounded-xl border border-line bg-gradient-to-br from-indigo-50/70 via-white to-slate-50 dark:from-slate-800/90 dark:via-slate-800/60 dark:to-slate-900 p-3.5"
+              className="flex flex-col gap-2.5 rounded-xl border border-line bg-surface p-4"
             >
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-indigo-900 dark:text-indigo-300 flex items-center gap-1.5">
@@ -252,7 +252,7 @@ export function CardDetailModal({
                   전월실적: {formatPerformanceStandard(entry)}
                 </span>
               </div>
-              <div className="overflow-x-auto rounded-xl border border-line">
+              <div className="relative overflow-x-auto rounded-xl border border-line">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-line bg-sunken font-semibold text-ink-subtle">
                     <tr>

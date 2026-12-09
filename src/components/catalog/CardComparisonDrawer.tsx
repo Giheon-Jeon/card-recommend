@@ -76,7 +76,7 @@ export function CardComparisonDrawer({
           </p>
         </div>
 
-        <div className="flex flex-1 items-center gap-2 overflow-x-auto">
+        <div className="flex flex-1 items-center gap-2 relative overflow-x-auto">
           {selectedCards.map((card) => (
             <MiniCardThumbnail key={card.sourceId} card={card} onRemove={onRemoveCard} />
           ))}

@@ -235,24 +235,24 @@ export function MerchantRulesModal({
         aria-modal="true"
         aria-labelledby="merchant-rules-title"
         aria-describedby="merchant-rules-desc"
-        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-slate-200 bg-white p-0 shadow-2xl transition-all duration-300 dark:border-slate-800 dark:bg-slate-900"
+        className="relative flex max-h-[90vh] w-full max-w-2xl flex-col rounded-2xl border border-line bg-surface p-0 shadow-2xl transition-all duration-300"
       >
         {/* 모달 헤더 */}
-        <div className="flex items-start justify-between border-b border-slate-100 p-5 dark:border-slate-800">
+        <div className="flex items-start justify-between border-b border-line p-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
               <BookOpen className="h-5 w-5" />
             </div>
             <div>
               <h2
                 id="merchant-rules-title"
-                className="text-lg font-bold text-slate-800 dark:text-slate-100"
+                className="text-lg font-bold text-ink"
               >
                 가맹점 자동 분류 규칙 사전
               </h2>
               <p
                 id="merchant-rules-desc"
-                className="mt-0.5 text-xs text-slate-500 dark:text-slate-400"
+                className="mt-0.5 text-xs text-ink-subtle"
               >
                 자주 이용하는 가맹점의 키워드와 카테고리를 설정하면 내역 분석 시 최우선으로 자동 분류됩니다.
               </p>
@@ -261,7 +261,7 @@ export function MerchantRulesModal({
           <button
             onClick={onClose}
             aria-label="닫기"
-            className="rounded-lg p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="rounded-lg p-2 text-ink-subtle transition-colors hover:bg-sunken hover:text-ink-muted"
           >
             <X className="h-5 w-5" />
           </button>
@@ -272,7 +272,7 @@ export function MerchantRulesModal({
           {/* 1. 신규 규칙 추가 폼 */}
           <form
             onSubmit={handleAddRule}
-            className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-4 dark:border-indigo-900/40 dark:bg-indigo-950/20"
+            className="rounded-xl border border-line bg-accent-soft/40 p-4"
           >
             <span className="block text-xs font-bold text-indigo-950 dark:text-indigo-300 mb-2">
               새 키워드 규칙 등록
@@ -288,7 +288,7 @@ export function MerchantRulesModal({
                     if (keywordError) setKeywordError(null);
                   }}
                   placeholder="가맹점 키워드 (예: 우리동네마트, 텐퍼센트커피)"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder-slate-500"
+                  className="w-full rounded-lg border border-line-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder-slate-400 focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 dark:placeholder-slate-500"
                 />
               </div>
 
@@ -297,7 +297,7 @@ export function MerchantRulesModal({
                   value={newCategory}
                   aria-label="카테고리 선택"
                   onChange={(e) => setNewCategory(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20"
                 >
                   {categories.map((cat) => (
                     <option key={cat.id} value={cat.id}>
@@ -317,7 +317,7 @@ export function MerchantRulesModal({
             </div>
 
             {keywordError && (
-              <p className="mt-2 flex items-center gap-1 text-xs font-medium text-rose-600 dark:text-rose-400">
+              <p className="mt-2 flex items-center gap-1 text-xs font-medium text-cost">
                 <AlertCircle className="h-3.5 w-3.5" />
                 {keywordError}
               </p>
@@ -328,42 +328,42 @@ export function MerchantRulesModal({
           <div className="space-y-3">
             <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
               <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                <h3 className="text-sm font-bold text-ink-muted">
                   등록된 커스텀 규칙
                 </h3>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                <span className="rounded-full bg-sunken px-2 py-0.5 text-[11px] font-bold text-ink-muted">
                   {rules.length}개
                 </span>
               </div>
 
               {rules.length > 3 && (
                 <div className="relative sm:w-56">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-subtle" />
                   <input
                     type="text"
                     value={searchQuery}
                     aria-label="분류 규칙 검색"
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="규칙 또는 카테고리 검색..."
-                    className="w-full rounded-md border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs text-slate-700 placeholder-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-hidden dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-200"
+                    className="w-full rounded-md border border-line bg-sunken py-1.5 pl-8 pr-3 text-xs text-ink-muted placeholder-slate-400 focus:border-indigo-500 focus:bg-surface focus:outline-hidden"
                   />
                 </div>
               )}
             </div>
 
             {/* 규칙 리스트 컨테이너 */}
-            <div className="max-h-60 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 dark:border-slate-800 dark:divide-slate-800">
+            <div className="max-h-60 overflow-y-auto rounded-xl border border-line divide-y divide-line">
               {rules.length === 0 ? (
                 <div className="p-8 text-center">
-                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                  <p className="text-sm text-ink-subtle">
                     등록된 커스텀 가맹점 분류 규칙이 없습니다.
                   </p>
-                  <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                  <p className="mt-1 text-xs text-ink-subtle">
                     자주 이용하는 동네 상점, 프랜차이즈 키워드를 등록하면 파싱 정확도가 높아집니다.
                   </p>
                 </div>
               ) : filteredRules.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-400 dark:text-slate-500">
+                <div className="p-8 text-center text-xs text-ink-subtle">
                   검색 조건에 맞는 분류 규칙이 없습니다.
                 </div>
               ) : (
@@ -373,7 +373,7 @@ export function MerchantRulesModal({
                   return (
                     <div
                       key={rule.id}
-                      className="flex flex-col gap-2 p-3 transition-colors hover:bg-slate-50/70 sm:flex-row sm:items-center sm:justify-between dark:hover:bg-slate-800/50"
+                      className="flex flex-col gap-2 p-3 transition-colors hover:bg-sunken/70 sm:flex-row sm:items-center sm:justify-between"
                     >
                       {isEditing ? (
                         <div className="flex flex-1 flex-col gap-2">
@@ -383,13 +383,13 @@ export function MerchantRulesModal({
                               value={editKeyword}
                               aria-label="수정할 가맹점 키워드"
                               onChange={(e) => setEditKeyword(e.target.value)}
-                              className="flex-1 rounded-md border border-slate-300 px-2.5 py-1 text-xs text-slate-800 focus:border-indigo-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="flex-1 rounded-md border border-line-strong px-2.5 py-1 text-xs text-ink focus:border-indigo-500 focus:outline-hidden dark:bg-slate-800"
                             />
                             <select
                               value={editCategory}
                               aria-label="수정할 카테고리"
                               onChange={(e) => setEditCategory(e.target.value)}
-                              className="rounded-md border border-slate-300 px-2 py-1 text-xs text-slate-800 focus:border-indigo-500 focus:outline-hidden dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                              className="rounded-md border border-line-strong px-2 py-1 text-xs text-ink focus:border-indigo-500 focus:outline-hidden dark:bg-slate-800"
                             >
                               {categories.map((c) => (
                                 <option key={c.id} value={c.id}>
@@ -409,23 +409,23 @@ export function MerchantRulesModal({
                               type="button"
                               onClick={handleCancelEdit}
                               aria-label="수정 취소"
-                              className="rounded-md bg-slate-200 p-1.5 text-slate-600 hover:bg-slate-300 dark:bg-slate-700 dark:text-slate-300"
+                              className="rounded-md bg-line p-1.5 text-ink-muted hover:bg-slate-300"
                             >
                               <X className="h-3.5 w-3.5" />
                             </button>
                           </div>
                           {editError && (
-                            <p className="text-[11px] text-rose-500">{editError}</p>
+                            <p className="text-[11px] text-cost">{editError}</p>
                           )}
                         </div>
                       ) : (
                         <>
                           <div className="flex items-center gap-2">
-                            <span className="font-semibold text-sm text-slate-800 dark:text-slate-200">
+                            <span className="font-semibold text-sm text-ink">
                               {rule.keyword}
                             </span>
                             <span className="text-slate-300 dark:text-slate-600">→</span>
-                            <span className="inline-flex items-center rounded-md bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300">
+                            <span className="inline-flex items-center rounded-md bg-accent-soft px-2 py-0.5 text-xs font-medium text-accent-ink">
                               {getCategoryLabel(rule.category)}
                             </span>
                           </div>
@@ -435,7 +435,7 @@ export function MerchantRulesModal({
                               type="button"
                               onClick={() => handleStartEdit(rule)}
                               aria-label={`${rule.keyword} 규칙 수정`}
-                              className="rounded-md p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                              className="rounded-md p-1.5 text-ink-subtle hover:bg-line hover:text-ink-muted"
                             >
                               <Edit2 className="h-3.5 w-3.5" />
                             </button>
@@ -443,7 +443,7 @@ export function MerchantRulesModal({
                               type="button"
                               onClick={() => handleDeleteRule(rule.id, rule.keyword)}
                               aria-label={`${rule.keyword} 규칙 삭제`}
-                              className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                              className="rounded-md p-1.5 text-ink-subtle hover:bg-cost-soft hover:text-cost"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -459,7 +459,7 @@ export function MerchantRulesModal({
 
           {/* 초기화 확인 바 */}
           {showResetConfirm && (
-            <div className="flex items-center justify-between rounded-xl border border-rose-200 bg-rose-50/70 p-3 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+            <div className="flex items-center justify-between rounded-xl border border-cost/30 bg-cost-soft/70 p-3 text-xs text-rose-900 dark:text-rose-300">
               <span className="font-medium">
                 등록된 모든 커스텀 규칙이 영구 삭제됩니다. 계속하시겠습니까?
               </span>
@@ -474,7 +474,7 @@ export function MerchantRulesModal({
                 <button
                   type="button"
                   onClick={() => setShowResetConfirm(false)}
-                  className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                  className="rounded-md border border-line-strong bg-surface px-2.5 py-1 text-ink-muted hover:bg-sunken"
                 >
                   취소
                 </button>
@@ -484,13 +484,13 @@ export function MerchantRulesModal({
         </div>
 
         {/* 모달 푸터 영역 */}
-        <div className="flex flex-col justify-between gap-3 border-t border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900/60">
+        <div className="flex flex-col justify-between gap-3 border-t border-line bg-sunken/70 p-4 sm:flex-row sm:items-center">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleDownloadBackup}
               disabled={rules.length === 0}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-50 dark:hover:bg-slate-700"
             >
               <Download className="h-3.5 w-3.5" />
               규칙 백업
@@ -499,7 +499,7 @@ export function MerchantRulesModal({
             <button
               type="button"
               onClick={handleTriggerUpload}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="flex items-center gap-1.5 rounded-lg border border-line-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted shadow-2xs transition-colors hover:bg-slate-50 dark:hover:bg-slate-700"
             >
               <Upload className="h-3.5 w-3.5" />
               백업 불러오기
@@ -518,7 +518,7 @@ export function MerchantRulesModal({
               <button
                 type="button"
                 onClick={() => setShowResetConfirm(true)}
-                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-cost transition-colors hover:bg-cost-soft"
               >
                 <RotateCcw className="h-3 w-3" />
                 기본값 복원

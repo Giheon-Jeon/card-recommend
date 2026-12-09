@@ -20,22 +20,22 @@ const CARD_PALETTE = [
   {
     hex: "#6366F1",
     bg: "bg-indigo-500",
-    text: "text-indigo-600 dark:text-indigo-400",
-    badge: "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800",
+    text: "text-accent-ink",
+    badge: "bg-accent-soft text-accent-ink border-line-strong",
     bar: "bg-indigo-500",
   },
   {
     hex: "#8B5CF6",
     bg: "bg-violet-500",
     text: "text-violet-600 dark:text-violet-400",
-    badge: "bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300 border-violet-200 dark:border-violet-800",
+    badge: "bg-accent-soft text-violet-700 dark:text-violet-300 border-line-strong",
     bar: "bg-violet-500",
   },
   {
     hex: "#10B981",
     bg: "bg-emerald-500",
-    text: "text-emerald-600 dark:text-emerald-400",
-    badge: "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800",
+    text: "text-gain",
+    badge: "bg-accent-soft text-gain border-accent/30",
     bar: "bg-emerald-500",
   },
 ];
@@ -107,18 +107,18 @@ export function PortfolioRecommendationView({
   }
 
   return (
-    <div className="flex flex-col gap-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 transition-colors">
+    <div className="flex flex-col gap-5 rounded-2xl border border-line/80 bg-surface p-6 shadow-sm transition-colors">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            <h3 className="text-base font-bold text-ink">
               최적 다중 카드 포트폴리오 조합
             </h3>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-600 dark:bg-indigo-950/70 dark:text-indigo-300">
+            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent-ink">
               AI 포트폴리오
             </span>
           </div>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+          <p className="mt-1 text-xs text-ink-subtle">
             목적별(교통, 카페, 쇼핑 등)로 카드를 나누어 결제했을 때 월 순혜택을 극대화하는 최적 조합입니다.
           </p>
         </div>
@@ -128,7 +128,7 @@ export function PortfolioRecommendationView({
           <div
             role="tablist"
             aria-label="포트폴리오 조합 장수 선택"
-            className="inline-flex rounded-xl bg-slate-100 p-1 dark:bg-slate-800"
+            className="inline-flex rounded-xl bg-sunken p-1"
           >
             {pair && (
               <button
@@ -141,7 +141,7 @@ export function PortfolioRecommendationView({
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                   selectedSize === 2
                     ? "bg-white text-indigo-600 shadow-sm dark:bg-slate-700 dark:text-white"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                    : "text-ink-subtle hover:text-ink-muted"
                 }`}
               >
                 2장 조합
@@ -158,7 +158,7 @@ export function PortfolioRecommendationView({
                 className={`rounded-lg px-3.5 py-1.5 text-xs font-bold transition ${
                   selectedSize === 3
                     ? "bg-white text-indigo-600 shadow-sm dark:bg-slate-700 dark:text-white"
-                    : "text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
+                    : "text-ink-subtle hover:text-ink-muted"
                 }`}
               >
                 3장 조합
@@ -188,21 +188,21 @@ export function PortfolioRecommendationView({
         >
 
           {/* 포트폴리오 핵심 지표 배너 */}
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-xl bg-gradient-to-br from-indigo-900/90 via-slate-900 to-violet-950 p-5 text-white shadow-md">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 rounded-xl border border-line bg-sunken p-5 text-ink">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <span className="rounded bg-indigo-500/30 px-2 py-0.5 text-[11px] font-semibold text-indigo-200 uppercase tracking-wider">
+                <span className="rounded bg-surface px-2 py-0.5 text-[11px] font-semibold text-ink-subtle">
                   {activePortfolio.combinationSize}장 포트폴리오 월 순혜택
                 </span>
                 {activePortfolio.benefitIncreaseVsSingle > 0 && (
-                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300">
+                  <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-bold text-accent-ink">
                     +단일 1위 대비 {formatWon(activePortfolio.benefitIncreaseVsSingle)} 추가 이득
                   </span>
                 )}
               </div>
-              <p className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              <p className="text-2xl sm:text-3xl font-bold tracking-tight">
                 {formatWon(activePortfolio.netMonthlyBenefit)}
-                <span className="text-sm font-normal text-indigo-200 ml-1.5">/ 월</span>
+                <span className="text-sm font-normal text-ink-subtle ml-1.5">/ 월</span>
               </p>
               <p className="text-xs text-slate-300">
                 월간 총 혜택 {formatWon(activePortfolio.totalMonthlyBenefit)} - 합산 연회비 월 환산{" "}
@@ -219,7 +219,7 @@ export function PortfolioRecommendationView({
                 className={`no-print inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold transition shadow-sm ${
                   unaddedSourceIds.length > 0
                     ? "bg-indigo-600 text-white hover:bg-indigo-500 active:scale-95"
-                    : "bg-white/10 text-slate-400 cursor-not-allowed"
+                    : "bg-surface/10 text-ink-subtle cursor-not-allowed"
                 }`}
               >
                 {unaddedSourceIds.length > 0 ? (
@@ -247,13 +247,13 @@ export function PortfolioRecommendationView({
 
           {/* 카테고리별 담당 카드 결제 배분 가이드표 */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <h4 className="text-xs font-bold uppercase tracking-wider text-ink-subtle">
               카테고리별 추천 결제 카드 배분표
             </h4>
-            <div className="overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-800">
+            <div className="relative overflow-x-auto rounded-xl border border-line/80">
               <table className="w-full text-left text-xs border-collapse">
-                <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
-                  <tr className="border-b border-slate-200 dark:border-slate-700">
+                <thead className="bg-sunken text-ink-muted">
+                  <tr className="border-b border-line">
                     <th scope="col" className="px-3.5 py-2.5 font-semibold">소비 카테고리</th>
                     <th scope="col" className="px-3.5 py-2.5 font-semibold text-right">월 지출액</th>
                     <th scope="col" className="px-3.5 py-2.5 font-semibold">추천 결제 카드</th>
@@ -261,7 +261,7 @@ export function PortfolioRecommendationView({
                     <th scope="col" className="px-3.5 py-2.5 font-semibold text-right">월 예상 혜택</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-line">
                   {activePortfolio.categoryAssignments.map((assignment) => {
                     const cardIndex = activePortfolio.cards.findIndex(
                       (c) => c.id === assignment.assignedCard.id,
@@ -276,14 +276,14 @@ export function PortfolioRecommendationView({
                         onMouseLeave={() => setHoveredCardId(null)}
                         className={`transition-colors ${
                           isCardHovered
-                            ? "bg-indigo-50/70 dark:bg-indigo-950/40"
-                            : "hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                            ? "bg-accent-soft/70"
+                            : "hover:bg-sunken/60"
                         }`}
                       >
-                        <td className="px-3.5 py-2.5 font-medium text-slate-800 dark:text-slate-200">
+                        <td className="px-3.5 py-2.5 font-medium text-ink">
                           {getCategoryLabel(categories, assignment.category)}
                         </td>
-                        <td className="px-3.5 py-2.5 text-right text-slate-600 dark:text-slate-400 font-mono">
+                        <td className="px-3.5 py-2.5 text-right text-ink-muted font-mono">
                           {formatWon(assignment.spend)}
                         </td>
                         <td className="px-3.5 py-2.5" aria-label={`추천 카드: ${assignment.assignedCard.issuer} ${assignment.assignedCard.name}`}>
@@ -297,10 +297,10 @@ export function PortfolioRecommendationView({
                             </span>
                           </span>
                         </td>
-                        <td className="px-3.5 py-2.5 text-center text-slate-600 dark:text-slate-300 font-semibold font-mono">
+                        <td className="px-3.5 py-2.5 text-center text-ink-muted font-semibold font-mono">
                           {(assignment.rate * 100).toFixed(1)}%
                         </td>
-                        <td className="px-3.5 py-2.5 text-right font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                        <td className="px-3.5 py-2.5 text-right font-bold text-gain font-mono">
                           +{formatWon(assignment.benefitAmount)}
                         </td>
                       </tr>
@@ -313,7 +313,7 @@ export function PortfolioRecommendationView({
         </div>
       ) : (
 
-        <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+        <div className="rounded-xl border border-dashed border-line bg-sunken p-6 text-center text-xs text-ink-subtle">
           선택한 {selectedSize}장 조합에 유효한 포트폴리오를 구성할 수 없습니다. 지출액을 조정해 보세요.
         </div>
       )}

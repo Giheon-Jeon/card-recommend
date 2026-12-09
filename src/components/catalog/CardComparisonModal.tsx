@@ -169,7 +169,7 @@ export function CardComparisonModal({
         </div>
 
         {/* Content Table */}
-        <div className="flex-1 overflow-x-auto overflow-y-auto p-6">
+        <div className="flex-1 relative overflow-x-auto overflow-y-auto p-6">
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-line">
