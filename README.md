@@ -48,7 +48,7 @@
 - **TypeScript**: 카드 데이터 및 계산 로직 내의 데이터 구조(Type) 안정성 및 오차 예방.
 - **Tailwind CSS v4**: `@tailwindcss/vite` 기반으로 빠르고 조화로운 UI 레이아웃 설계.
 - **Vitest**: 계산 로직과 추천 알고리즘의 정확성을 보장하기 위한 단위 테스트 환경 제공.
-- **@google/generative-ai (Gemini)**: 지출 내역 텍스트/영수증 이미지에서 상호명·금액·카테고리를 추출하는 AI 분석기에 사용. API Key는 브라우저 LocalStorage에만 저장되며 서버로 전송되지 않습니다.
+- **@google/generative-ai (Gemini)**: 지출 내역 텍스트/영수증 이미지에서 상호명·금액·카테고리를 추출하는 AI 분석기에 사용. API Key는 기본적으로 브라우저 sessionStorage(탭을 닫으면 삭제)에 저장되며, 사용자가 선택한 경우에만 localStorage에 보관됩니다. 키는 Gemini API 호출에만 사용되고 별도 서버로 전송되지 않습니다.
 
 ---
 
