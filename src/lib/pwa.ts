@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { catalogCards } from "@/lib/loadCatalog";
 
 /**
  * [Issue #104] PWA(Progressive Web App) 오프라인 캐싱 전략 및 서비스 워커 수명주기 관리 유틸리티
@@ -30,7 +31,7 @@ export const OFFLINE_CAPABILITIES: OfflineCapabilityItem[] = [
     id: "catalog-gallery",
     feature: "카드 갤러리 및 조건별 필터·비교",
     availableOffline: true,
-    description: "로컬 캐싱된 977개 전체 카드 카탈로그 검색, 혜택 비교 및 인쇄",
+    description: `로컬 캐싱된 ${catalogCards.length.toLocaleString("ko-KR")}개 전체 카드 카탈로그 검색, 혜택 비교 및 인쇄`,
   },
   {
     id: "my-cards",
