@@ -1,5 +1,6 @@
 import { vi, describe, it, expect, beforeEach } from "vitest";
 import { getCardAdvice } from "@/lib/cardAdvice";
+import { GEMINI_MODEL } from "@/lib/geminiConfig";
 import type { CardEvaluation } from "@/types/recommendation";
 import type { Category } from "@/types/card";
 
@@ -71,7 +72,7 @@ describe("getCardAdvice", () => {
       "card-1": "카페 지출을 유지하면 혜택이 좋습니다.",
     });
     expect(mockGetGenerativeModel).toHaveBeenCalledWith({
-      model: "gemini-2.0-flash",
+      model: GEMINI_MODEL,
       generationConfig: {
         responseMimeType: "application/json",
         temperature: 0.3,
@@ -149,5 +150,11 @@ describe("getCardAdvice", () => {
     expect(loggedArgs).not.toContain(sensitiveAdviceText);
 
     errorSpy.mockRestore();
+  });
+});
+
+describe("GEMINI_MODEL", () => {
+  it("지원 종료된 Gemini 2.0 계열 모델을 사용하지 않아야 한다", () => {
+    expect(GEMINI_MODEL).not.toMatch(/^gemini-(1\.|2\.0)/);
   });
 });

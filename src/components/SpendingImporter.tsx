@@ -39,6 +39,7 @@ import { useGeminiApiKey } from "@/hooks/useGeminiApiKey";
 import { useToast } from "@/hooks/useToast";
 import type { StorageType } from "@/contexts/geminiApiKeyContextDef";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { GEMINI_MODEL_LABEL } from "@/lib/geminiConfig";
 
 interface SpendingImporterProps {
   categories: Category[];
@@ -1062,7 +1063,7 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
           <div className="flex flex-col items-center gap-3">
             <RefreshCw className="h-8 w-8 text-indigo-600 animate-spin" />
             <div className="text-sm font-bold text-slate-800 animate-pulse">지출 내역 분석 및 카테고리 매핑 중...</div>
-            <div className="text-[10px] text-slate-500">Gemini 2.0 Flash AI가 지출 항목을 파싱하고 있습니다.</div>
+            <div className="text-[10px] text-slate-500">{GEMINI_MODEL_LABEL} AI가 지출 항목을 파싱하고 있습니다.</div>
           </div>
         </div>
       )}
