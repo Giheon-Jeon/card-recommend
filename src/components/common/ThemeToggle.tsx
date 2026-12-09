@@ -20,7 +20,7 @@ export function ThemeToggle() {
   return (
     <div
       aria-label="테마 선택"
-      className="inline-flex items-center rounded-xl bg-slate-100 p-1 dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/60 shadow-inner"
+      className="inline-flex items-center gap-0.5 rounded-lg bg-sunken p-0.5"
     >
       {THEME_OPTIONS.map((option) => {
         const Icon = option.icon;
@@ -34,13 +34,13 @@ export function ThemeToggle() {
             aria-label={option.label}
             title={option.label}
             onClick={() => setTheme(option.value)}
-            className={`relative flex items-center justify-center rounded-lg p-1.5 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+            className={`relative flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
               isSelected
-                ? "bg-white text-indigo-600 shadow-sm dark:bg-slate-700 dark:text-indigo-400"
-                : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                ? "bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]"
+                : "text-ink-subtle hover:text-ink"
             }`}
           >
-            <Icon className="h-4 w-4" aria-hidden="true" />
+            <Icon className="h-[15px] w-[15px]" aria-hidden="true" />
             <span className="sr-only">{option.label}</span>
           </button>
         );
