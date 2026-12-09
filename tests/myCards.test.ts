@@ -1,5 +1,5 @@
 import { renderHook, act } from "@testing-library/react";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   useMyCards,
   exportMyCards,
@@ -355,5 +355,56 @@ describe("MyCards Backup and Validation", () => {
 
     const floatIdResult = parseAndValidateMyCardsBackup(JSON.stringify({ cardIds: [1, 2.5, 3] }));
     expect(floatIdResult.success).toBe(false);
+  });
+});
+
+describe("useMyCards - localStorage 쓰기 실패 방어", () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("localStorage 쓰기가 예외를 던져도 앱이 중단되지 않고 화면 상태는 갱신되어야 한다", () => {
+    const quotaError = new DOMException("quota exceeded", "QuotaExceededError");
+    const setItemSpy = vi.fn(() => {
+      throw quotaError;
+    });
+    const removeItemSpy = vi.fn(() => {
+      throw quotaError;
+    });
+    vi.stubGlobal("localStorage", {
+      getItem: () => null,
+      setItem: setItemSpy,
+      removeItem: removeItemSpy,
+      clear: () => {},
+      key: () => null,
+      length: 0,
+    });
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      const { result } = renderHook(() => useMyCards());
+
+      expect(() => {
+        act(() => {
+          result.current.add(7, { issuedMonth: "2024-05" });
+          result.current.toggle(8);
+        });
+      }).not.toThrow();
+      expect(result.current.ids).toEqual([7, 8]);
+      expect(result.current.getCardMeta(7).issuedMonth).toBe("2024-05");
+
+      expect(() => {
+        act(() => {
+          result.current.clear();
+        });
+      }).not.toThrow();
+      expect(result.current.ids).toEqual([]);
+      expect(setItemSpy).toHaveBeenCalled();
+      expect(removeItemSpy).toHaveBeenCalled();
+      expect(warnSpy).toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      warnSpy.mockRestore();
+    }
   });
 });

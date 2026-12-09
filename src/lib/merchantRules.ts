@@ -298,7 +298,8 @@ export function downloadMerchantRulesBackup(rules?: CustomMerchantRule[]): void 
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // 일부 브라우저는 click 직후 즉시 revoke하면 다운로드가 취소되므로 다음 태스크로 미룹니다.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 /**

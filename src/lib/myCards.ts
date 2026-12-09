@@ -282,7 +282,8 @@ export function downloadMyCardsBackup(ids: number[], items?: MyCardItem[]) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // 일부 브라우저는 click 직후 즉시 revoke하면 다운로드가 취소되므로 다음 태스크로 미룹니다.
+  setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
 function readStoredState(): { ids: number[]; metaMap: Record<number, MyCardMeta> } {
@@ -315,8 +316,29 @@ function readStoredState(): { ids: number[]; metaMap: Record<number, MyCardMeta>
   }
 }
 
+/**
+ * localStorage 쓰기 실패(QuotaExceededError, Safari 사생활 보호 모드 등)가
+ * 상태 업데이트 도중 예외로 번져 앱 전체가 ErrorBoundary로 떨어지지 않도록 방어합니다.
+ * 저장에 실패해도 화면 상태는 유지되며, 새로고침 시에만 유실됩니다.
+ */
+function safeSetItem(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch (error) {
+    console.warn(`내 카드 저장소(${key})에 쓰지 못했습니다:`, error);
+  }
+}
+
+function safeRemoveItem(key: string) {
+  try {
+    localStorage.removeItem(key);
+  } catch (error) {
+    console.warn(`내 카드 저장소(${key})를 비우지 못했습니다:`, error);
+  }
+}
+
 function writeStoredIds(ids: number[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(ids));
+  safeSetItem(STORAGE_KEY, JSON.stringify(ids));
 }
 
 function writeStoredMetaMap(metaMap: Record<number, MyCardMeta>) {
@@ -336,9 +358,9 @@ function writeStoredMetaMap(metaMap: Record<number, MyCardMeta>) {
   }
 
   if (Object.keys(cleanMap).length === 0) {
-    localStorage.removeItem(STORAGE_META_KEY);
+    safeRemoveItem(STORAGE_META_KEY);
   } else {
-    localStorage.setItem(STORAGE_META_KEY, JSON.stringify(cleanMap));
+    safeSetItem(STORAGE_META_KEY, JSON.stringify(cleanMap));
   }
 }
 
@@ -505,7 +527,7 @@ export function useMyCards() {
         });
       } else if (mode === "overwrite") {
         setMetaMap({});
-        localStorage.removeItem(STORAGE_META_KEY);
+        safeRemoveItem(STORAGE_META_KEY);
       }
 
       return affectedCount;
@@ -517,7 +539,7 @@ export function useMyCards() {
     setIds([]);
     setMetaMap({});
     writeStoredIds([]);
-    localStorage.removeItem(STORAGE_META_KEY);
+    safeRemoveItem(STORAGE_META_KEY);
   }, []);
 
   return {
