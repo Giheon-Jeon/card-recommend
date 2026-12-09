@@ -305,7 +305,8 @@ describe("CardComparisonModal Component", () => {
     expect(screen.getByText("기본 스펙 대조")).toBeInTheDocument();
     expect(screen.getByText("카드 유형")).toBeInTheDocument();
     expect(screen.getByText("최소 실적 기준")).toBeInTheDocument();
-    expect(screen.getAllByText("전월 30만원 이상")).toHaveLength(2);
+    // 실적 기준이 수집되지 않은 카드는 추정값 대신 확인 필요로 표시
+    expect(screen.getAllByText("카드사 확인 필요")).toHaveLength(2);
 
     // 10개 카테고리 대조 섹션 및 카테고리 라벨 확인
     expect(screen.getByText("10개 소비 카테고리별 혜택 비교")).toBeInTheDocument();
