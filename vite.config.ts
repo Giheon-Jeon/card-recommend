@@ -4,12 +4,37 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import fs from 'node:fs'
+import { createHash } from 'node:crypto'
 
 const rootDir = import.meta.dirname
+
+const PRECACHE_PATTERN = /self\.__PRECACHE_MANIFEST__\s*\|\|\s*\[[\s\S]*?\]/
+const CACHE_VERSION_PLACEHOLDER = '"__CACHE_VERSION__"'
+
+/**
+ * 서비스 워커 소스에 프리캐시 URL 목록과 캐시 버전을 주입합니다.
+ * 치환 대상 마커가 없으면 조용히 넘어가지 않고 빌드를 실패시킵니다.
+ */
+export function injectPrecacheManifest(
+  swContent: string,
+  precacheUrls: string[],
+  cacheVersion: string,
+): string {
+  if (!PRECACHE_PATTERN.test(swContent)) {
+    throw new Error('[card-tracker-pwa] sw.js에서 self.__PRECACHE_MANIFEST__ 마커를 찾을 수 없습니다.')
+  }
+  if (!swContent.includes(CACHE_VERSION_PLACEHOLDER)) {
+    throw new Error('[card-tracker-pwa] sw.js에서 "__CACHE_VERSION__" 마커를 찾을 수 없습니다.')
+  }
+  return swContent
+    .replace(PRECACHE_PATTERN, () => JSON.stringify(precacheUrls))
+    .replace(CACHE_VERSION_PLACEHOLDER, () => JSON.stringify(cacheVersion))
+}
 
 /**
  * 프로덕션 빌드 시 생성된 정적 애셋 및 카탈로그 번들(cards-catalog-*.js) 목록을
  * 서비스 워커(dist/sw.js)의 프리캐시 매니페스트에 자동 주입하는 내장 PWA 플러그인입니다.
+ * 애셋 목록 기반 해시를 캐시 버전으로 사용해, 배포마다 이전 버전 캐시가 정리되도록 합니다.
  */
 function cardTrackerPwaPlugin(): Plugin {
   let outDir = path.resolve(rootDir, 'dist')
@@ -28,7 +53,7 @@ function cardTrackerPwaPlugin(): Plugin {
       const precacheUrls = ['/', '/index.html', '/manifest.webmanifest', '/favicon.svg']
 
       if (fs.existsSync(assetsDir)) {
-        const files = fs.readdirSync(assetsDir)
+        const files = fs.readdirSync(assetsDir).sort()
         for (const file of files) {
           if (/\.(js|css|json|svg|png|woff2?)$/i.test(file)) {
             precacheUrls.push(`/assets/${file}`)
@@ -36,12 +61,15 @@ function cardTrackerPwaPlugin(): Plugin {
         }
       }
 
+      const indexHtmlPath = path.join(outDir, 'index.html')
+      const hash = createHash('sha256').update(precacheUrls.join('\n'))
+      if (fs.existsSync(indexHtmlPath)) {
+        hash.update(fs.readFileSync(indexHtmlPath))
+      }
+      const cacheVersion = hash.digest('hex').slice(0, 12)
+
       const swContent = fs.readFileSync(swPath, 'utf-8')
-      const injected = swContent.replace(
-        'self.__PRECACHE_MANIFEST__ || []',
-        JSON.stringify(precacheUrls),
-      )
-      fs.writeFileSync(swPath, injected, 'utf-8')
+      fs.writeFileSync(swPath, injectPrecacheManifest(swContent, precacheUrls, cacheVersion), 'utf-8')
     },
   }
 }

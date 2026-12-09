@@ -11,6 +11,7 @@ import {
   unregisterServiceWorker,
 } from "@/lib/pwa";
 import { OfflineStatusBanner } from "@/components/common/OfflineStatusBanner";
+import { injectPrecacheManifest } from "../vite.config";
 
 describe("PWA Manifest & Service Worker Asset Verification", () => {
   it("manifest.webmanifest 파일이 유효한 JSON이며 standalone, 테마 컬러, 아이콘 설정을 포함해야 한다", () => {
@@ -36,6 +37,34 @@ describe("PWA Manifest & Service Worker Asset Verification", () => {
     expect(swContent).toContain("cacheFirst");
     expect(swContent).toContain("staleWhileRevalidate");
     expect(swContent).toContain("SKIP_WAITING");
+  });
+});
+
+describe("injectPrecacheManifest - 빌드 시 서비스 워커 프리캐시 주입", () => {
+  const swSource = fs.readFileSync(path.resolve(process.cwd(), "public/sw.js"), "utf-8");
+
+  it("public/sw.js의 프리캐시 목록과 캐시 버전 마커를 실제로 치환해야 한다", () => {
+    const urls = ["/", "/index.html", "/assets/index-abc123.js"];
+    const injected = injectPrecacheManifest(swSource, urls, "deadbeef0001");
+
+    expect(injected).not.toContain("__PRECACHE_MANIFEST__");
+    expect(injected).not.toContain("__CACHE_VERSION__");
+    expect(injected).toContain(`const PRECACHE_URLS = ${JSON.stringify(urls)};`);
+    expect(injected).toContain('const CACHE_VERSION = "deadbeef0001";');
+  });
+
+  it("치환 마커가 없는 서비스 워커는 조용히 넘어가지 않고 예외를 던져야 한다", () => {
+    expect(() => injectPrecacheManifest("const PRECACHE_URLS = [];", ["/"], "v")).toThrow(
+      /__PRECACHE_MANIFEST__/,
+    );
+  });
+
+  it("cacheFirst는 프리캐시된 앱 셸 캐시까지 조회하도록 caches.match를 사용해야 한다", () => {
+    const cacheFirstBody = swSource.slice(
+      swSource.indexOf("async function cacheFirst"),
+      swSource.indexOf("async function staleWhileRevalidate"),
+    );
+    expect(cacheFirstBody).toContain("caches.match(request)");
   });
 });
 

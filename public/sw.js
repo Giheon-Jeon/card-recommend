@@ -5,10 +5,14 @@
  * - 오프라인 네비게이션 폴백 지원
  */
 
+// 빌드 시 cardTrackerPwaPlugin이 애셋 목록 기반 해시로 치환합니다.
+// 배포마다 버전이 바뀌어 activate 단계에서 이전 버전 캐시가 정리됩니다.
+const CACHE_VERSION = "__CACHE_VERSION__";
+
 const CACHE_NAMES = {
-  static: "card-tracker-static-v1",
-  catalog: "card-tracker-catalog-v1",
-  appShell: "card-tracker-shell-v1",
+  static: `card-tracker-static-${CACHE_VERSION}`,
+  catalog: `card-tracker-catalog-${CACHE_VERSION}`,
+  appShell: `card-tracker-shell-${CACHE_VERSION}`,
 };
 
 const VALID_CACHES = new Set(Object.values(CACHE_NAMES));
@@ -69,14 +73,15 @@ function isStaticAsset(pathname) {
 }
 
 async function cacheFirst(request, cacheName) {
-  const cache = await caches.open(cacheName);
-  const cached = await cache.match(request);
+  // install 단계에서 앱 셸 캐시에 프리캐시된 애셋도 찾을 수 있도록 현재 버전의 모든 캐시를 조회합니다.
+  const cached = await caches.match(request);
   if (cached) {
     return cached;
   }
   const response = await fetch(request);
   if (response && response.ok) {
-    cache.put(request, response.clone());
+    const cache = await caches.open(cacheName);
+    await cache.put(request, response.clone());
   }
   return response;
 }
