@@ -149,18 +149,18 @@ export function DonutChart({
   return (
     <div
       data-testid="donut-chart-container"
-      className={`flex flex-col items-center gap-5 rounded-2xl bg-white p-5 dark:bg-slate-900 transition-colors ${className}`}
+      className={`flex flex-col items-center gap-5 rounded-2xl bg-surface p-5 transition-colors ${className}`}
     >
       <div className="flex w-full items-center justify-between">
-        <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+        <h4 className="text-sm font-bold text-ink flex items-center gap-2">
           <span>{title}</span>
           {validItems.length > 0 && (
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            <span className="rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium text-ink-subtle">
               {validItems.length}개 항목
             </span>
           )}
         </h4>
-        <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+        <span className="text-xs font-semibold text-accent-ink">
           합계 {formatWon(totalValue)}
         </span>
       </div>
@@ -168,7 +168,7 @@ export function DonutChart({
       {totalValue === 0 ? (
         <div
           data-testid="donut-chart-empty"
-          className="flex h-56 w-full flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 p-6 text-center dark:border-slate-800"
+          className="flex h-56 w-full flex-col items-center justify-center rounded-xl border border-dashed border-line p-6 text-center"
         >
           <div className="relative mb-3 flex items-center justify-center">
             <svg
@@ -188,10 +188,10 @@ export function DonutChart({
               />
             </svg>
           </div>
-          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+          <p className="text-xs font-semibold text-ink-muted">
             지출 금액을 입력해 주세요
           </p>
-          <p className="mt-1 text-[11px] text-slate-400 dark:text-slate-500">
+          <p className="mt-1 text-[11px] text-ink-subtle">
             카테고리별 예상 지출을 입력하면 실시간 비중 도넛 차트가 렌더링됩니다.
           </p>
         </div>
@@ -258,25 +258,25 @@ export function DonutChart({
                     className="inline-block h-2 w-2 rounded-full mb-1"
                     style={{ backgroundColor: activeSegment.color }}
                   />
-                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 line-clamp-1">
+                  <span className="text-xs font-semibold text-ink-muted line-clamp-1">
                     {activeSegment.item.label}
                   </span>
-                  <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                  <span className="text-sm font-extrabold text-ink">
                     {activeSegment.percentage}%
                   </span>
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="text-[11px] font-medium text-ink-subtle">
                     {formatWon(activeSegment.item.value)}
                   </span>
                 </>
               ) : (
                 <>
-                  <span className="text-[11px] font-medium text-slate-400 dark:text-slate-400">
+                  <span className="text-[11px] font-medium text-ink-subtle">
                     총 월 지출
                   </span>
-                  <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                  <span className="text-sm font-extrabold text-ink">
                     {formatWon(totalValue)}
                   </span>
-                  <span className="text-[10px] text-slate-400 dark:text-slate-400">
+                  <span className="text-[10px] text-ink-subtle">
                     {validItems.length}개 항목
                   </span>
                 </>
@@ -288,7 +288,7 @@ export function DonutChart({
           {showLegend && (
             <div
               data-testid="donut-chart-legend"
-              className="grid grid-cols-2 gap-2 sm:grid-cols-2 md:grid-cols-1 w-full max-w-xs text-xs"
+              className="grid w-full grid-cols-1 gap-1 text-xs sm:max-w-xs"
             >
               {segments.map((seg) => {
                 const isActive = activeId === seg.item.id;
@@ -307,10 +307,10 @@ export function DonutChart({
                     onBlur={() => handleItemHover(null)}
                     className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 transition text-left ${
                       isActive
-                        ? "bg-slate-100 font-bold dark:bg-slate-800 shadow-sm"
+                        ? "bg-sunken font-bold shadow-sm"
                         : isDimmed
                         ? "opacity-40 hover:opacity-100"
-                        : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                        : "hover:bg-sunken"
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -318,15 +318,15 @@ export function DonutChart({
                         className="h-3 w-3 shrink-0 rounded-full shadow-xs"
                         style={{ backgroundColor: seg.color }}
                       />
-                      <span className="truncate text-slate-700 dark:text-slate-200">
+                      <span className="truncate text-ink-muted">
                         {seg.item.label}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      <span className="text-[11px] font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="text-[11px] font-semibold text-ink">
                         {seg.percentage}%
                       </span>
-                      <span className="text-[10px] text-slate-400 dark:text-slate-400">
+                      <span className="text-[10px] text-ink-subtle">
                         ({formatWon(seg.item.value)})
                       </span>
                     </div>

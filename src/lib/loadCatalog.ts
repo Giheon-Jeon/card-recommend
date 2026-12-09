@@ -51,3 +51,12 @@ export function splitBenefitSummary(summary?: string): string[] {
     .map((b) => b.trim())
     .filter(Boolean);
 }
+
+const catalogBySourceId = new Map(catalogCards.map((entry) => [entry.sourceId, entry]));
+
+/** 시뮬레이터용 Card id("catalog-<sourceId>")로 원본 카탈로그 항목을 찾습니다. */
+export function findCatalogEntryByCardId(cardId: string): CatalogEntry | undefined {
+  const match = /^catalog-(\d+)$/.exec(cardId);
+  if (!match) return undefined;
+  return catalogBySourceId.get(Number(match[1]));
+}

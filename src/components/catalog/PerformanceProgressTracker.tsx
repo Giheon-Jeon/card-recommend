@@ -79,11 +79,11 @@ export function PerformanceProgressTracker({
   const barColor = useMemo(() => {
     switch (progress.status) {
       case "max":
-        return "bg-gradient-to-r from-indigo-500 to-violet-600";
+        return "bg-accent";
       case "met":
-        return "bg-gradient-to-r from-emerald-500 to-teal-500";
+        return "bg-gain";
       case "unmet":
-        return "bg-gradient-to-r from-amber-400 to-amber-500";
+        return "bg-mark";
       case "none":
       default:
         return "bg-slate-400 dark:bg-slate-600";

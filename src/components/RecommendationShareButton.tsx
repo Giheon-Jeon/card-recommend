@@ -139,13 +139,13 @@ export function RecommendationShareButton({
           className={`inline-flex items-center gap-1.5 rounded-l-xl px-3 py-1.5 text-xs font-bold transition focus:outline-hidden focus:ring-2 focus:ring-indigo-500/50 ${
             isPrimary
               ? "bg-indigo-600 text-white hover:bg-indigo-500 active:bg-indigo-700"
-              : "border border-slate-200/90 bg-white text-slate-700 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              : "border border-line/90 bg-surface text-ink-muted hover:bg-slate-50 hover:text-ink dark:hover:bg-slate-700"
           }`}
         >
           {copied ? (
             <>
               <Check className="h-3.5 w-3.5 text-emerald-500 shrink-0" aria-hidden="true" />
-              <span className="text-emerald-600 dark:text-emerald-400">복사 완료!</span>
+              <span className="text-gain">복사 완료!</span>
             </>
           ) : (
             <>
@@ -166,7 +166,7 @@ export function RecommendationShareButton({
           className={`border-l px-1.5 py-1.5 rounded-r-xl text-xs font-bold transition focus:outline-hidden focus:ring-2 focus:ring-indigo-500/50 ${
             isPrimary
               ? "border-indigo-500/40 bg-indigo-600 text-white hover:bg-indigo-500 active:bg-indigo-700"
-              : "border-slate-200/90 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700"
+              : "border-line/90 bg-surface text-ink-subtle hover:bg-slate-50 hover:text-ink dark:hover:bg-slate-700"
           }`}
         >
           <ChevronDown
@@ -181,12 +181,12 @@ export function RecommendationShareButton({
         <dialog
           open
           aria-label="공유 세부 옵션"
-          className="absolute right-0 top-full mt-1.5 z-30 m-0 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900 transition-all text-left"
+          className="absolute right-0 top-full mt-1.5 z-30 m-0 w-64 rounded-2xl border border-line bg-surface p-3 shadow-xl backdrop-blur-md transition-all text-left"
         >
           {/* 개인정보 보호 안내 및 세부 지출 토글 */}
-          <div className="mb-2.5 rounded-xl border border-slate-100 bg-slate-50/80 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
-            <div className="flex items-center gap-1.5 text-slate-800 dark:text-slate-200">
-              <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div className="mb-2.5 rounded-xl border border-line bg-sunken/80 p-2.5">
+            <div className="flex items-center gap-1.5 text-ink">
+              <ShieldCheck className="h-4 w-4 text-gain shrink-0" />
               <span className="text-xs font-bold">개인정보 보호 옵션</span>
             </div>
             <label className="mt-2 flex items-center gap-2 cursor-pointer select-none">
@@ -194,13 +194,13 @@ export function RecommendationShareButton({
                 type="checkbox"
                 checked={includeSpendDetails}
                 onChange={(e) => setIncludeSpendDetails(e.target.checked)}
-                className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 dark:border-slate-600 dark:bg-slate-700"
+                className="h-3.5 w-3.5 rounded border-line-strong text-accent-ink focus:ring-indigo-500 dark:bg-slate-700"
               />
-              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+              <span className="text-[11px] font-medium text-ink-muted">
                 카테고리별 세부 지출액 포함
               </span>
             </label>
-            <p className="mt-1 text-[10px] text-slate-400 dark:text-slate-500 leading-tight">
+            <p className="mt-1 text-[10px] text-ink-subtle leading-tight">
               체크 해제 시 소비 총액 및 지출액을 숨기고 혜택 금액 위주로 안전하게 요약됩니다.
             </p>
           </div>
@@ -209,16 +209,16 @@ export function RecommendationShareButton({
             <button
               type="button"
               onClick={() => handleShare("clipboard")}
-              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800 transition"
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-ink-muted hover:bg-sunken transition"
             >
-              <Copy className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+              <Copy className="h-3.5 w-3.5 text-ink-subtle shrink-0" />
               <span>텍스트 클립보드에 복사</span>
             </button>
 
             <button
               type="button"
               onClick={() => handleShare()}
-              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50 transition"
+              className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-accent-ink hover:bg-accent-soft transition"
             >
               <Share2 className="h-3.5 w-3.5 shrink-0" />
               <span>외부 앱으로 바로 공유 (SNS/메신저)</span>

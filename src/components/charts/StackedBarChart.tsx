@@ -78,18 +78,18 @@ export function StackedBarChart({
   return (
     <div
       data-testid="stacked-bar-chart-container"
-      className={`flex flex-col gap-3 rounded-xl border border-slate-100 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/40 transition-colors ${className}`}
+      className={`flex flex-col gap-3 rounded-xl border border-line bg-sunken/70 p-4 transition-colors ${className}`}
     >
-      <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+      <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
         <span className="flex items-center gap-1.5 font-bold">
           <span>{title}</span>
           {activeSegment && (
-            <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+            <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-semibold text-accent-ink">
               {activeSegment.item.label} {activeSegment.percentage}%
             </span>
           )}
         </span>
-        <span className="font-bold text-indigo-600 dark:text-indigo-400">
+        <span className="font-bold text-accent-ink">
           합계 {formatWon(totalValue)}
         </span>
       </div>
@@ -97,7 +97,7 @@ export function StackedBarChart({
       {totalValue === 0 ? (
         <div
           data-testid="stacked-bar-chart-empty"
-          className="flex h-12 w-full items-center justify-center rounded-lg border border-dashed border-slate-200 text-xs text-slate-400 dark:border-slate-700 dark:text-slate-500"
+          className="flex h-12 w-full items-center justify-center rounded-lg border border-dashed border-line text-xs text-ink-subtle"
         >
           혜택 데이터가 없습니다.
         </div>
@@ -182,10 +182,10 @@ export function StackedBarChart({
                     onBlur={() => handleItemHover(null)}
                     className={`flex items-center justify-between rounded-lg border p-2 text-left transition ${
                       isActive
-                        ? "border-indigo-400 bg-white shadow-xs dark:border-indigo-500 dark:bg-slate-800"
+                        ? "border-indigo-400 bg-surface shadow-xs dark:border-indigo-500"
                         : isDimmed
                         ? "border-transparent opacity-45 hover:opacity-100"
-                        : "border-slate-200/60 bg-white/70 hover:border-slate-300 dark:border-slate-700/60 dark:bg-slate-800/60"
+                        : "border-line/60 bg-surface/70 hover:border-line-strong"
                     }`}
                   >
                     <div className="flex items-center gap-2 min-w-0">
@@ -194,21 +194,21 @@ export function StackedBarChart({
                         style={{ backgroundColor: seg.color }}
                       />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">
+                        <p className="truncate text-xs font-semibold text-ink">
                           {seg.item.label}
                         </p>
                         {seg.item.sublabel && (
-                          <p className="text-[10px] text-slate-400 dark:text-slate-400 truncate">
+                          <p className="text-[10px] text-ink-subtle truncate">
                             {seg.item.sublabel}
                           </p>
                         )}
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-xs font-bold text-slate-900 dark:text-white">
+                      <p className="text-xs font-bold text-ink">
                         {seg.percentage}%
                       </p>
-                      <p className="text-[10px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[10px] text-ink-subtle">
                         {formatWon(seg.item.value)}
                       </p>
                     </div>

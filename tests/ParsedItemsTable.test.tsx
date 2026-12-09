@@ -40,7 +40,7 @@ describe("ParsedItemsTable 환불/취소 항목 렌더링", () => {
     // 음수 금액 인풋 확인
     const amountInputs = screen.getAllByLabelText("금액");
     expect(amountInputs[1]).toHaveValue(-5500);
-    expect(amountInputs[1]).toHaveClass("text-rose-600");
+    expect(amountInputs[1]).toHaveClass("text-cost");
   });
 
   it("금액 수정 시 onUpdateItem이 호출되어야 한다", () => {
