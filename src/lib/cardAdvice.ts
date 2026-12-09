@@ -2,6 +2,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import type { Category } from "@/types/card";
 import type { CardEvaluation } from "@/types/recommendation";
 import { getCategoryLabel } from "@/lib/loadCatalog";
+import { GEMINI_MODEL } from "@/lib/geminiConfig";
 
 /** 카드 id -> 한 문장 이내의 AI 조언 */
 export type CardAdviceMap = Record<string, string>;
@@ -66,7 +67,7 @@ export async function getCardAdvice(
     .join("\n\n")}`;
 
   const model = genAI.getGenerativeModel({
-    model: "gemini-2.0-flash",
+    model: GEMINI_MODEL,
     generationConfig: {
       responseMimeType: "application/json",
       temperature: 0.3,

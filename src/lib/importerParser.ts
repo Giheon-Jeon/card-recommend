@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import categoriesJson from "@data/categories.json";
 import type { ParsedSpendingItem } from "@/types/importer";
+import { GEMINI_MODEL } from "@/lib/geminiConfig";
 import {
   matchCustomMerchantRule,
   getStoredMerchantRules,
@@ -352,7 +353,7 @@ async function fileToGenerativePart(file: File): Promise<{ inlineData: { data: s
 }
 
 /**
- * Gemini Pro Vision 또는 2.0 Flash API를 사용해 지출 정보(텍스트 또는 이미지)를 분석합니다.
+ * Gemini API(GEMINI_MODEL)를 사용해 지출 정보(텍스트 또는 이미지)를 분석합니다.
  */
 export async function parseWithGemini(
   apiKey: string,
@@ -410,7 +411,7 @@ export async function parseWithGemini(
 
   // @google/generative-ai getGenerativeModel 셋팅
   const model = genAI.getGenerativeModel({
-    model: "gemini-2.0-flash",
+    model: GEMINI_MODEL,
     generationConfig: {
       responseMimeType: "application/json",
       temperature: 0.1,
