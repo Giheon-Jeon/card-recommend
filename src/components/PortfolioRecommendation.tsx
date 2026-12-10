@@ -56,13 +56,14 @@ export function PortfolioRecommendationView({
   const activePortfolio: PortfolioRecommendation | null =
     selectedSize === 2 ? pair : trio;
 
-  // 카탈로그 ID(catalog-123 등)에서 숫자 sourceId 추출
+  // 카탈로그 ID(catalog-123)에서 숫자 sourceId 추출
   const cardSourceIds = useMemo(() => {
     if (!activePortfolio) return [];
     return activePortfolio.cards
       .map((c) => {
-        const match = c.id.match(/\d+/);
-        return match ? parseInt(match[0], 10) : null;
+        // catalog-<숫자> 형식만 카탈로그 카드로 인정 (직접 등록한 custom-* 카드의 숫자를 오인하지 않도록)
+        const match = /^catalog-(\d+)$/.exec(c.id);
+        return match ? parseInt(match[1], 10) : null;
       })
       .filter((id): id is number => id !== null && !Number.isNaN(id));
   }, [activePortfolio]);

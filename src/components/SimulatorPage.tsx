@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { rankCards, bestCardPerCategory } from "@/lib/recommender";
 import { recommendPortfolios } from "@/lib/portfolioRecommender";
-import { catalogCards, isInfoInsufficient, categories } from "@/lib/loadCatalog";
+import { catalogCards, isInfoInsufficient, categories, categoryIds } from "@/lib/loadCatalog";
+import { useCustomCards } from "@/lib/customCards";
 import { catalogEntryToCard } from "@/lib/cardConverter";
 import type { useMyCards } from "@/lib/myCards";
 import type { CardType } from "@/types/card";
@@ -63,10 +64,13 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
     );
   };
 
+  // 직접 등록한 카드(#142)는 내 카드·전체 카드 추천 모두에 포함
+  const { cards: customCards } = useCustomCards(categoryIds);
+
   const myCardObjects = useMemo(() => {
     const idSet = new Set(myCards.ids);
-    return catalogCards.filter((c) => idSet.has(c.sourceId)).map(catalogEntryToCard);
-  }, [myCards.ids]);
+    return [...catalogCards.filter((c) => idSet.has(c.sourceId)).map(catalogEntryToCard), ...customCards];
+  }, [myCards.ids, customCards]);
 
   // 정보가 충분하고 구체적인 카테고리 혜택이 파싱된 카드만 "전체 카드 추천" 대상으로 삼습니다.
   // (혜택 요약에서 혜택을 찾지 못해 기본 0.7% 혜택만 부여된 카드는 전체 추천 순위에서 제외)
@@ -76,8 +80,9 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
       .map(catalogEntryToCard)
       .filter((card) => !card.hasFallbackBenefitOnly);
   }, []);
+  const allCardObjectsWithCustom = useMemo(() => [...allCardObjects, ...customCards], [allCardObjects, customCards]);
 
-  const scopedCardObjects = scope === "all" ? allCardObjects : myCardObjects;
+  const scopedCardObjects = scope === "all" ? allCardObjectsWithCustom : myCardObjects;
 
   const filteredCards = useMemo(
     () => scopedCardObjects.filter((card) => cardTypes.includes(card.cardType)),
@@ -102,7 +107,7 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
     myCards.importIds(sourceIds, "merge");
   };
 
-  const showEmptyState = scope === "myCards" && myCards.ids.length === 0;
+  const showEmptyState = scope === "myCards" && myCards.ids.length === 0 && customCards.length === 0;
   const monthlySpend = Object.values(spending).reduce((sum, v) => sum + (v || 0), 0);
 
   const scopeButton = (value: SimulatorScope, label: string) => (
@@ -130,7 +135,13 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
           <p className="no-print text-[13px] text-ink-subtle">
             {scope === "myCards" ? (
               <>
-                내가 담은 <strong className="font-semibold text-ink">{myCards.ids.length}개 카드</strong>를 비교합니다.
+                내가 담은 <strong className="font-semibold text-ink">{myCards.ids.length}개 카드</strong>
+                {customCards.length > 0 && (
+                  <>
+                    와 직접 등록한 <strong className="font-semibold text-ink">{customCards.length}개 카드</strong>
+                  </>
+                )}
+                를 비교합니다.
               </>
             ) : (
               <>
