@@ -1,4 +1,5 @@
-import { KEYWORD_MAP, type ParsedSpendingItem } from "@/lib/importerParser";
+import type { ParsedSpendingItem } from "@/lib/importerParser";
+import { KEYWORD_MAP } from "@/lib/categoryKeywords";
 import {
   matchCustomMerchantRule,
   getStoredMerchantRules,

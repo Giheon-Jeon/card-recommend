@@ -147,3 +147,69 @@ describe("CatalogGallery Component Smoke Test", () => {
     expect(screen.queryByRole("heading", { level: 2, name: "신한카드 Hi-Point" })).not.toBeInTheDocument();
   });
 });
+
+describe("CatalogGallery - 고급 필터 (#144)", () => {
+  const mockMyCards = {
+    ids: [],
+    add: vi.fn(),
+    remove: vi.fn(),
+    toggle: vi.fn(),
+    has: vi.fn(() => false),
+  };
+  const resultCount = () =>
+    Number(screen.getByTestId("catalog-result-count").querySelector("span")!.textContent!.replace(/,/g, ""));
+
+  it("고급 필터 패널을 열고 닫을 수 있어야 한다", () => {
+    render(<CatalogGallery myCards={mockMyCards} />);
+    const toggle = screen.getByRole("button", { name: /고급 필터/ });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByTestId("catalog-advanced-filters")).not.toBeInTheDocument();
+
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("group", { name: "혜택 카테고리" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "연회비 상한" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "전월실적 조건" })).toBeInTheDocument();
+  });
+
+  it("조건을 고르면 결과 수가 줄고, 적용 칩으로 개별 해제할 수 있어야 한다", () => {
+    render(<CatalogGallery myCards={mockMyCards} />);
+    const total = resultCount();
+    fireEvent.click(screen.getByRole("button", { name: /고급 필터/ }));
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /카페\/디저트/ }));
+    const afterCategory = resultCount();
+    expect(afterCategory).toBeLessThan(total);
+    expect(afterCategory).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getByRole("radio", { name: /2만원 이하/ }));
+    expect(resultCount()).toBeLessThan(afterCategory);
+
+    const chips = screen.getByRole("list", { name: "적용 중인 고급 필터" });
+    expect(chips).toHaveTextContent("카페/디저트");
+    expect(chips).toHaveTextContent("연회비 2만원 이하");
+    expect(screen.getByRole("button", { name: /고급 필터/ })).toHaveTextContent("2");
+
+    fireEvent.click(screen.getByRole("button", { name: "연회비 2만원 이하 필터 해제" }));
+    expect(resultCount()).toBe(afterCategory);
+  });
+
+  it("필터 전체 초기화 시 고급 필터도 모두 해제되어야 한다", () => {
+    render(<CatalogGallery myCards={mockMyCards} />);
+    const total = resultCount();
+    fireEvent.click(screen.getByRole("button", { name: /고급 필터/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /실적 조건 없음/ }));
+    expect(resultCount()).toBeLessThan(total);
+
+    fireEvent.click(screen.getByRole("button", { name: /필터 전체 초기화/ }));
+    expect(resultCount()).toBe(total);
+    expect(screen.queryByRole("list", { name: "적용 중인 고급 필터" })).not.toBeInTheDocument();
+  });
+
+  it("해당 카드가 있는 전월실적 선택지(실적 조건 없음)는 선택할 수 있어야 한다", () => {
+    render(<CatalogGallery myCards={mockMyCards} />);
+    fireEvent.click(screen.getByRole("button", { name: /고급 필터/ }));
+    const noPerf = screen.getByRole("radio", { name: /실적 조건 없음/ });
+    expect(noPerf).not.toBeDisabled();
+  });
+});

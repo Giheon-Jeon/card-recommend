@@ -4,6 +4,9 @@ import {
   buildCatalogIndex,
   getDefaultCatalogIndex,
   searchCatalogIndexed,
+  deriveBenefitCategories,
+  deriveMinPerformance,
+  getAdvancedFilterCounts,
 } from "@/lib/catalogIndex";
 import type { CatalogEntry } from "@/types/catalog";
 import { catalogCards } from "@/lib/loadCatalog";
@@ -119,5 +122,61 @@ describe("catalogIndex - buildCatalogIndex & searchCatalogIndexed", () => {
       const match = c.name.toLowerCase().includes("신한") || c.issuer.toLowerCase().includes("신한");
       expect(match).toBe(true);
     });
+  });
+});
+
+describe("catalogIndex - 고급 필터 (#144)", () => {
+  const base = { sourceUrl: "", fetchedAt: "2026-01-01" };
+  const cards: CatalogEntry[] = [
+    { ...base, sourceId: 1, name: "카페교통 카드", issuer: "A카드", category: "신용", annualFee: 15000,
+      benefitSummary: "스타벅스 20% 할인, 대중교통 10% 할인" },
+    { ...base, sourceId: 2, name: "카페 전용 카드", issuer: "A카드", category: "체크", annualFee: 0,
+      benefitSummary: "커피전문점 10% 할인" },
+    { ...base, sourceId: 3, name: "무실적 카드", issuer: "B카드", category: "신용", annualFee: 30000,
+      benefitSummary: "전월실적 조건없이 0.7% 캐시백, 대중교통 5% 할인" },
+    { ...base, sourceId: 4, name: "실적 기준 확인 카드", issuer: "B카드", category: "신용", annualFee: 10000,
+      performanceStandard: "전월 40만원 이상", benefitSummary: "주유소 60원/L 할인" },
+    { ...base, sourceId: 5, name: "연회비 미상 카드", issuer: "C카드", category: "신용",
+      benefitSummary: "편의점 5% 할인" },
+  ];
+  const index = buildCatalogIndex(cards);
+  const ids = (options: Parameters<typeof searchCatalogIndexed>[0]) =>
+    searchCatalogIndexed(options, index).map((c) => c.sourceId).sort();
+
+  it("혜택 요약에서 파싱된 카테고리만 인덱싱하고 실적 기준은 추정 없이 판별해야 한다", () => {
+    expect(deriveBenefitCategories(cards[0])).toEqual(expect.arrayContaining(["cafe", "transport"]));
+    expect(deriveMinPerformance(cards[2])).toBe(0); // "전월실적 조건없이" 명시
+    expect(deriveMinPerformance(cards[3])).toBe(400000); // 수집된 기준
+    expect(deriveMinPerformance(cards[0])).toBeUndefined(); // 정보 없음 → 임의 기본 구간 사용 안 함
+  });
+
+  it("혜택 카테고리 하나라도 포함(합집합)·모두 포함(교집합)을 구분해야 한다", () => {
+    expect(ids({ benefitCategories: ["cafe", "transport"], benefitCategoryMatch: "any" })).toEqual([1, 2, 3]);
+    expect(ids({ benefitCategories: ["cafe", "transport"], benefitCategoryMatch: "all" })).toEqual([1]);
+  });
+
+  it("연회비 상한은 연회비가 확인된 카드만 대상으로 해야 한다", () => {
+    expect(ids({ maxAnnualFee: 0 })).toEqual([2]);
+    expect(ids({ maxAnnualFee: 20000 })).toEqual([1, 2, 4]);
+  });
+
+  it("전월실적 조건은 기준이 확인된 카드만 대상으로 해야 한다", () => {
+    expect(ids({ performance: "none" })).toEqual([3]);
+    expect(ids({ performance: 300000 })).toEqual([3]);
+    expect(ids({ performance: 500000 })).toEqual([3, 4]);
+  });
+
+  it("고급 필터는 기존 카드사·검색어 필터와 함께 적용되어야 한다", () => {
+    expect(ids({ issuer: "B카드", benefitCategories: ["transport"] })).toEqual([3]);
+    expect(ids({ query: "카페", maxAnnualFee: 0 })).toEqual([2]);
+  });
+
+  it("선택지별 카드 수를 계산해야 한다", () => {
+    const counts = getAdvancedFilterCounts(index);
+    expect(counts.benefitCategories.cafe).toBe(2);
+    expect(counts.annualFee[0]).toBe(1);
+    expect(counts.annualFee[50000]).toBe(4);
+    expect(counts.performance.none).toBe(1);
+    expect(counts.performance["500000"]).toBe(2);
   });
 });

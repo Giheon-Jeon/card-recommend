@@ -1,6 +1,6 @@
 import type { Card, Benefit, BenefitType, CategoryId } from "@/types/card";
 import type { CatalogEntry } from "@/types/catalog";
-import { KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/importerParser";
+import { KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/categoryKeywords";
 
 /**
  * 카드가 카탈로그 혜택 요약에서 구체적 혜택을 찾지 못해 기본(0.7%) 혜택만 부여된 카드인지 확인합니다.
