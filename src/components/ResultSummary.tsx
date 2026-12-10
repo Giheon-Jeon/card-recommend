@@ -53,7 +53,9 @@ export function ResultSummary({ ranked, monthlySpend, detailsId }: ResultSummary
               <div className="flex h-12 w-[76px] shrink-0 items-center justify-center rounded-md bg-sunken p-1">
                 {topEntry?.imageUrl ? (
                   <img src={topEntry.imageUrl} alt="" className="h-full w-auto object-contain" />
-                ) : null}
+                ) : (
+                  <span className="text-[11px] font-semibold text-ink-subtle">직접 등록</span>
+                )}
               </div>
               <div className="min-w-0">
                 <p className="flex items-center gap-1.5 text-[13px] text-ink-subtle">

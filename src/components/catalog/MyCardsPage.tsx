@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect, useCallback } from "react";
-import { ChevronDown, Download, Pencil, RefreshCw, Trash2, Upload, WalletCards } from "lucide-react";
+import { ChevronDown, Download, Pencil, Plus, RefreshCw, Trash2, Upload, WalletCards } from "lucide-react";
 import type { CatalogEntry } from "@/types/catalog";
 import {
   useMyCards,
@@ -9,7 +9,9 @@ import {
   normalizeIssuedMonth,
   type MyCardMeta,
 } from "@/lib/myCards";
-import { catalogCards, categories } from "@/lib/loadCatalog";
+import { catalogCards, categories, categoryIds, getCategoryLabel } from "@/lib/loadCatalog";
+import { useCustomCards, type CustomCard } from "@/lib/customCards";
+import { CustomCardModal } from "@/components/catalog/CustomCardModal";
 import { formatWon } from "@/lib/format";
 import { CardDetailModal } from "@/components/catalog/CardDetailModal";
 import { PerformanceProgressTracker } from "@/components/catalog/PerformanceProgressTracker";
@@ -44,6 +46,31 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
   const [importMode, setImportMode] = useState<"merge" | "overwrite">("merge");
   const toast = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const customCards = useCustomCards(categoryIds);
+  const [customModal, setCustomModal] = useState<{ open: boolean; editing: CustomCard | null }>({
+    open: false,
+    editing: null,
+  });
+
+  const handleSubmitCustomCard = (input: unknown) => {
+    const editing = customModal.editing;
+    const result = editing ? customCards.updateCard(editing.id, input) : customCards.addCard(input);
+    if (result.ok) {
+      toast.success(
+        editing
+          ? `'${result.card.name}' 카드를 수정했습니다.`
+          : `'${result.card.name}' 카드를 등록했습니다. 혜택 시뮬레이터에 바로 반영됩니다.`,
+      );
+    }
+    return result;
+  };
+
+  const handleDeleteCustomCard = (card: CustomCard) => {
+    if (window.confirm(`직접 등록한 '${card.name}' 카드를 삭제할까요? 입력한 혜택 정보도 함께 지워집니다.`)) {
+      customCards.removeCard(card.id);
+      toast.info(`'${card.name}' 카드를 삭제했습니다.`);
+    }
+  };
 
   // 테스트용 부분 모킹 객체가 전달된 경우에도 동작하도록 로컬 메타 상태 폴백 지원
   const [fallbackMetaMap, setFallbackMetaMap] = useState<Record<number, MyCardMeta>>({});
@@ -231,7 +258,7 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
   };
 
   const handleBackupDownload = () => {
-    if (myCards.ids.length === 0) {
+    if (myCards.ids.length === 0 && customCards.cards.length === 0) {
       toast.error("백업할 카드가 없습니다.");
       return;
     }
@@ -244,7 +271,9 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
           item.expiryDate !== undefined,
       );
 
-    if (hasMeta) {
+    if (customCards.cards.length > 0) {
+      downloadMyCardsBackup(myCards.ids, hasMeta ? myCards.items : undefined, customCards.cards);
+    } else if (hasMeta) {
       downloadMyCardsBackup(myCards.ids, myCards.items);
     } else {
       downloadMyCardsBackup(myCards.ids);
@@ -265,10 +294,13 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
         const added = result.items
           ? myCards.importIds(result.cardIds, importMode, result.items)
           : myCards.importIds(result.cardIds, importMode);
+        // 커스텀 카드는 백업에 포함된 경우에만 반영 (구버전 백업으로 덮어써도 직접 등록한 카드는 유지)
+        const customCount = result.customCards ? customCards.importCards(result.customCards, importMode) : 0;
+        const customNote = customCount > 0 ? ` 직접 등록한 카드 ${customCount}장도 함께 불러왔습니다.` : "";
         if (importMode === "overwrite") {
-          toast.success(`기존 카드를 대체하여 총 ${result.count}장을 불러왔습니다.`);
+          toast.success(`기존 카드를 대체하여 총 ${result.count}장을 불러왔습니다.${customNote}`);
         } else {
-          toast.success(`카드 ${result.count}장을 성공적으로 불러왔습니다. (신규 추가: ${added}장)`);
+          toast.success(`카드 ${result.count}장을 성공적으로 불러왔습니다. (신규 추가: ${added}장)${customNote}`);
         }
         setIsImportModalOpen(false);
       }
@@ -767,6 +799,101 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
             </div>
           )}
         </>
+      )}
+
+      {/* 직접 등록한 카드 (#142) */}
+      <section aria-labelledby="custom-cards-title" className="flex flex-col gap-3" data-testid="custom-cards-section">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h3 id="custom-cards-title" className="text-[15px] font-bold text-ink">
+              직접 등록한 카드
+            </h3>
+            <p className="text-[13px] text-ink-subtle">
+              카탈로그에 없는 카드나 실적 구간별 혜택을 정확히 아는 카드를 등록하면 시뮬레이터 추천에 포함됩니다.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCustomModal({ open: true, editing: null })}
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3 text-[13px] font-bold text-on-accent hover:bg-accent-hover"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            카드 직접 등록
+          </button>
+        </div>
+
+        {customCards.cards.length > 0 ? (
+          <ul className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface">
+            {customCards.cards.map((card) => {
+              const firstTier = card.tiers[0];
+              const benefitSummary = firstTier.benefits
+                .slice(0, 3)
+                .map((b) => `${getCategoryLabel(categories, b.category)} ${Math.round(b.rate * 1000) / 10}%`)
+                .join(", ");
+              const more = firstTier.benefits.length - 3;
+              return (
+                <li
+                  key={card.id}
+                  className="flex flex-col gap-2 border-b border-line px-4 py-3 last:border-b-0 sm:flex-row sm:items-center sm:gap-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-1.5 text-[13px] text-ink-subtle">
+                      <span className="truncate">{card.issuer}</span>
+                      <span className="shrink-0 rounded border border-line px-1 text-[11px] leading-4">
+                        {card.cardType === "credit" ? "신용" : "체크"}
+                      </span>
+                    </p>
+                    <p className="truncate text-[15px] font-semibold text-ink">{card.name}</p>
+                    <p className="truncate text-[13px] text-ink-muted">
+                      {firstTier.minSpend > 0 ? `전월 ${formatWon(firstTier.minSpend)} 이상: ` : "실적 조건 없음: "}
+                      {benefitSummary}
+                      {more > 0 ? ` 외 ${more}개` : ""}
+                      {card.tiers.length > 1 ? ` · 실적 구간 ${card.tiers.length}개` : ""}
+                    </p>
+                  </div>
+                  <p className="num shrink-0 text-[13px] text-ink-subtle">
+                    연회비 <span className="font-semibold text-ink">{formatWon(card.annualFee)}</span>
+                  </p>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setCustomModal({ open: true, editing: card })}
+                      aria-label={`${card.name} 수정`}
+                      className="flex h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-ink-muted hover:bg-sunken hover:text-ink"
+                    >
+                      <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                      수정
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteCustomCard(card)}
+                      aria-label={`${card.name} 삭제`}
+                      className="flex h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-ink-muted hover:bg-cost-soft hover:text-cost"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      삭제
+                    </button>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-[13px] text-ink-subtle">
+            아직 직접 등록한 카드가 없습니다.
+          </p>
+        )}
+      </section>
+
+      {customModal.open && (
+        <CustomCardModal
+          key={customModal.editing?.id ?? "new"}
+          isOpen
+          categories={categories}
+          editingCard={customModal.editing}
+          onClose={() => setCustomModal({ open: false, editing: null })}
+          onSubmit={handleSubmitCustomCard}
+        />
       )}
 
       <CardDetailModal

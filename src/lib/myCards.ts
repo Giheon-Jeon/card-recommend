@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { categories } from "@/lib/loadCatalog";
+import { sanitizeCustomCards, type CustomCard } from "@/lib/customCards";
 
 const STORAGE_KEY = "card-recommend:my-cards";
 const STORAGE_META_KEY = "card-recommend:my-cards-meta";
@@ -23,10 +25,12 @@ export interface MyCardsBackupData {
   cardCount: number;
   cardIds: number[];
   items?: MyCardItem[];
+  /** 직접 등록한 커스텀 카드 (#142, 선택) */
+  customCards?: CustomCard[];
 }
 
 export type ValidateBackupResult =
-  | { success: true; cardIds: number[]; count: number; items?: MyCardItem[] }
+  | { success: true; cardIds: number[]; count: number; items?: MyCardItem[]; customCards?: CustomCard[] }
   | { success: false; error: string };
 
 /**
@@ -173,7 +177,7 @@ export function migrateMyCardsData(
   return Array.from(itemMap.values());
 }
 
-export function exportMyCards(ids: number[], items?: MyCardItem[]): string {
+export function exportMyCards(ids: number[], items?: MyCardItem[], customCards?: CustomCard[]): string {
   const hasMetadata =
     Array.isArray(items) &&
     items.some(
@@ -189,6 +193,7 @@ export function exportMyCards(ids: number[], items?: MyCardItem[]): string {
     cardCount: ids.length,
     cardIds: [...ids],
     ...(hasMetadata ? { items: items!.map((item) => ({ ...item })) } : {}),
+    ...(customCards && customCards.length > 0 ? { customCards: customCards.map((card) => ({ ...card })) } : {}),
   };
   return JSON.stringify(data, null, 2);
 }
@@ -207,6 +212,11 @@ export function parseAndValidateMyCardsBackup(rawJson: string): ValidateBackupRe
 
   let rawIds: unknown;
   let rawItems: unknown;
+  const customCards =
+    parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? sanitizeCustomCards((parsed as { customCards?: unknown }).customCards, categories.map((c) => c.id))
+      : [];
+  const customPart = customCards.length > 0 ? { customCards } : {};
 
   if (Array.isArray(parsed)) {
     // 배열 원소가 MyCardItem 형태인지 확인
@@ -244,6 +254,9 @@ export function parseAndValidateMyCardsBackup(rawJson: string): ValidateBackupRe
   }
 
   if (rawIds.length === 0) {
+    if (customCards.length > 0) {
+      return { success: true, cardIds: [], count: 0, ...customPart };
+    }
     return { success: false, error: "백업 파일에 저장된 카드 목록이 없습니다." };
   }
 
@@ -265,14 +278,15 @@ export function parseAndValidateMyCardsBackup(rawJson: string): ValidateBackupRe
       cardIds: uniqueIds,
       count: uniqueIds.length,
       items: migratedItems,
+      ...customPart,
     };
   }
 
-  return { success: true, cardIds: uniqueIds, count: uniqueIds.length };
+  return { success: true, cardIds: uniqueIds, count: uniqueIds.length, ...customPart };
 }
 
-export function downloadMyCardsBackup(ids: number[], items?: MyCardItem[]) {
-  const jsonString = exportMyCards(ids, items);
+export function downloadMyCardsBackup(ids: number[], items?: MyCardItem[], customCards?: CustomCard[]) {
+  const jsonString = exportMyCards(ids, items, customCards);
   const blob = new Blob([jsonString], { type: "application/json;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const dateStr = new Date().toISOString().slice(0, 10);
