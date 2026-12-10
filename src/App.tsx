@@ -1,4 +1,4 @@
-import { useState, useCallback, lazy, Suspense } from "react";
+import { useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import { LayoutGrid, WalletCards, Calculator, Keyboard, type LucideIcon } from "lucide-react";
 import { useMyCards } from "@/lib/myCards";
 import { CatalogGallery } from "@/components/catalog/CatalogGallery";
@@ -9,6 +9,8 @@ import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { OfflineStatusBanner } from "@/components/common/OfflineStatusBanner";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
+import { useToast } from "@/hooks/useToast";
+import type { ConsumedShareLink } from "@/lib/shareLink";
 
 const MyCardsPage = lazy(() =>
   import("@/components/catalog/MyCardsPage").then((m) => ({ default: m.MyCardsPage })),
@@ -45,8 +47,31 @@ function BrandMark() {
   );
 }
 
-function AppContent() {
-  const [tab, setTab] = useState<Tab>("gallery");
+interface AppProps {
+  /** 앱 시작 시 주소에서 읽은 공유 링크 상태 (#146) */
+  initialShare?: ConsumedShareLink | null;
+}
+
+function AppContent({ initialShare }: AppProps) {
+  const [tab, setTab] = useState<Tab>(() =>
+    initialShare?.compare ? "gallery" : (initialShare?.tab ?? "gallery"),
+  );
+  const toast = useToast();
+  const shareToastShown = useRef(false);
+
+  useEffect(() => {
+    if (!initialShare || shareToastShown.current) return;
+    shareToastShown.current = true;
+    if (initialShare.compare) {
+      toast.info(`공유된 카드 ${initialShare.compare.length}장을 비교함에 담았습니다.`);
+    } else if (initialShare.spending) {
+      toast.info(
+        initialShare.ratioOnly
+          ? "공유된 지출 비율을 시뮬레이터에 불러왔습니다."
+          : "공유된 지출을 시뮬레이터에 불러왔습니다.",
+      );
+    }
+  }, [initialShare, toast]);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const myCards = useMyCards();
 
@@ -143,10 +168,18 @@ function AppContent() {
 
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-28 sm:px-6 sm:pt-8 sm:pb-12">
         <Suspense fallback={<TabLoadingFallback />}>
-          {tab === "gallery" && <CatalogGallery myCards={myCards} />}
+          {tab === "gallery" && <CatalogGallery myCards={myCards} initialCompareIds={initialShare?.compare} />}
           {tab === "myCards" && <MyCardsPage myCards={myCards} />}
           {tab === "simulator" && (
-            <SimulatorPage myCards={myCards} onGoToGallery={() => setTab("gallery")} />
+            <SimulatorPage
+              myCards={myCards}
+              onGoToGallery={() => setTab("gallery")}
+              sharedSpending={
+                initialShare?.spending
+                  ? { ratioOnly: Boolean(initialShare.ratioOnly), hasBackup: initialShare.hasSpendingBackup }
+                  : null
+              }
+            />
           )}
         </Suspense>
       </main>
@@ -159,12 +192,12 @@ function AppContent() {
   );
 }
 
-export default function App() {
+export default function App({ initialShare = null }: AppProps = {}) {
   return (
     <ThemeProvider>
       <ToastProvider>
         <GeminiApiKeyProvider>
-          <AppContent />
+          <AppContent initialShare={initialShare} />
         </GeminiApiKeyProvider>
       </ToastProvider>
     </ThemeProvider>

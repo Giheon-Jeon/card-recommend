@@ -10,6 +10,7 @@ import { RecommendationShareButton } from "@/components/RecommendationShareButto
 import {
   formatSingleRecommendationSummary,
   formatPortfolioRecommendationSummary,
+  type ShareFormatOptions,
 } from "@/lib/recommendationShare";
 import { evaluateCardWithTaxSavings } from "@/lib/taxDeductionCalculator";
 import { getExclusionsForCard } from "@/lib/cardExclusionParser";
@@ -22,6 +23,8 @@ interface RecommendationResultProps {
   myCardIds?: number[];
   onAddCards?: (sourceIds: number[]) => void;
   monthlySpend?: number;
+  /** 시뮬레이션 재현 링크 생성 (#146) */
+  onGenerateShareLink?: (options: ShareFormatOptions) => string;
 }
 
 export function RecommendationResult({
@@ -32,6 +35,7 @@ export function RecommendationResult({
   myCardIds,
   onAddCards,
   monthlySpend,
+  onGenerateShareLink,
 }: RecommendationResultProps) {
   const [activeTab, setActiveTab] = useState<"single" | "portfolio">("single");
   const [includeTaxSavings, setIncludeTaxSavings] = useState(false);
@@ -162,6 +166,7 @@ export function RecommendationResult({
               }
               label="결과 복사"
               testId="recommendation-header-share-btn"
+              onGenerateLink={onGenerateShareLink}
             />
           )}
 

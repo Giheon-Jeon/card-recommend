@@ -6,6 +6,7 @@ import {
   ANNUAL_FEE_CAP_OPTIONS,
   PERFORMANCE_OPTIONS,
   getAdvancedFilterCounts,
+  getDefaultCatalogIndex,
   searchCatalogIndexed,
   type BenefitCategoryMatch,
   type PerformanceFilter,
@@ -23,6 +24,8 @@ const PAGE_SIZE = 20;
 
 interface CatalogGalleryProps {
   myCards: ReturnType<typeof useMyCards>;
+  /** 공유 링크로 전달된 비교 카드 ID (#146) */
+  initialCompareIds?: number[];
 }
 
 export type CatalogSortOption =
@@ -34,7 +37,7 @@ export type CatalogSortOption =
   | "name-asc"
   | "newest";
 
-export function CatalogGallery({ myCards }: CatalogGalleryProps) {
+export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryProps) {
   const [query, setQuery] = useState("");
   const [issuer, setIssuer] = useState<string>("");
   const [type, setType] = useState<string>("");
@@ -48,7 +51,12 @@ export function CatalogGallery({ myCards }: CatalogGalleryProps) {
   const advancedCounts = useMemo(() => getAdvancedFilterCounts(), []);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<CatalogEntry | null>(null);
-  const comparison = useCardComparison();
+  const [initialCompareCards] = useState(() =>
+    (initialCompareIds ?? [])
+      .map((id) => getDefaultCatalogIndex().cardMap.get(id))
+      .filter((entry): entry is CatalogEntry => Boolean(entry)),
+  );
+  const comparison = useCardComparison(initialCompareCards);
 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
