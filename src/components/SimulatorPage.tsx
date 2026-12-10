@@ -6,7 +6,7 @@ import { useCustomCards } from "@/lib/customCards";
 import { catalogEntryToCard } from "@/lib/cardConverter";
 import type { useMyCards } from "@/lib/myCards";
 import type { CardType } from "@/types/card";
-import { useSpendingProfile } from "@/lib/spendingProfile";
+import { getInitialSpending, useSpendingProfile } from "@/lib/spendingProfile";
 import { SpendingSimulator } from "@/components/SpendingSimulator";
 import { CardList } from "@/components/CardList";
 import { RecommendationResult } from "@/components/RecommendationResult";
@@ -14,6 +14,7 @@ import { SpendingImporter } from "@/components/SpendingImporter";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ResultSummary } from "@/components/ResultSummary";
 import { CardSwitchComparison } from "@/components/CardSwitchComparison";
+import { SpendingHistoryPanel } from "@/components/SpendingHistoryPanel";
 import { buildSimulationShareUrl, type ShareFormatOptions } from "@/lib/recommendationShare";
 import { takeSpendingBackup } from "@/lib/shareLink";
 import { useToast } from "@/hooks/useToast";
@@ -259,6 +260,13 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
               />
             </div>
           )}
+          <div className="no-print">
+            <SpendingHistoryPanel
+              spending={spending}
+              ranked={ranked}
+              onLoadSpending={(profile) => setSpending({ ...getInitialSpending(categories), ...profile })}
+            />
+          </div>
           <div className="no-print">
             <CardList
               evaluations={rankedForDisplay}
