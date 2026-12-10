@@ -13,6 +13,7 @@ import { RecommendationResult } from "@/components/RecommendationResult";
 import { SpendingImporter } from "@/components/SpendingImporter";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ResultSummary } from "@/components/ResultSummary";
+import { CardSwitchComparison } from "@/components/CardSwitchComparison";
 import { buildSimulationShareUrl, type ShareFormatOptions } from "@/lib/recommendationShare";
 import { takeSpendingBackup } from "@/lib/shareLink";
 import { useToast } from "@/hooks/useToast";
@@ -102,6 +103,20 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
     () => (scope === "all" ? ranked.slice(0, ALL_CARDS_DISPLAY_LIMIT) : ranked),
     [ranked, scope],
   );
+
+  // 카드 교체 비교(#145): 기준 = 내 카드(순혜택 높은 순), 후보 = 현재 추천 순위
+  const switchBaseCards = useMemo(
+    () => rankCards(myCardObjects, spending).map((evaluation) => evaluation.card),
+    [myCardObjects, spending],
+  );
+  const switchCandidateCards = useMemo(() => {
+    const seen = new Set<string>();
+    return [...rankedForDisplay.map((evaluation) => evaluation.card), ...switchBaseCards].filter((card) => {
+      if (seen.has(card.id)) return false;
+      seen.add(card.id);
+      return true;
+    });
+  }, [rankedForDisplay, switchBaseCards]);
 
   const handleAddPortfolioCards = (sourceIds: number[]) => {
     myCards.importIds(sourceIds, "merge");
@@ -234,6 +249,16 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
               onGenerateShareLink={(options: ShareFormatOptions) => buildSimulationShareUrl(spending, options)}
             />
           </div>
+          {monthlySpend > 0 && switchBaseCards.length > 0 && switchCandidateCards.length > 1 && (
+            <div className="no-print">
+              <CardSwitchComparison
+                baseCards={switchBaseCards}
+                candidateCards={switchCandidateCards}
+                spending={spending}
+                categories={categories}
+              />
+            </div>
+          )}
           <div className="no-print">
             <CardList
               evaluations={rankedForDisplay}
