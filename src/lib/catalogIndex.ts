@@ -1,5 +1,36 @@
 import type { CatalogEntry } from "@/types/catalog";
+import type { CategoryId } from "@/types/card";
 import { catalogCards, isInfoInsufficient } from "./loadCatalog";
+import { catalogEntryToCard } from "./cardConverter";
+import { hasConfirmedPerformanceStandard, parsePerformanceTiers } from "./performanceTracker";
+
+/** 혜택 요약에 "전월실적 조건 없이" 류의 문구가 명시된 경우 */
+const NO_PERFORMANCE_PATTERN =
+  /(?:전월\s*)?실적\s*(?:조건\s*)?(?:없이|무관|상관\s*없이|관계\s*없이)|무실적/;
+
+/**
+ * 카드의 최소 전월실적 기준(원)을 추정 없이 판별합니다.
+ * - 수집된 performanceStandard가 카드사 기준으로 확인되면 첫 구간 금액(조건 없음은 0)
+ * - 혜택 요약에 "전월실적 조건 없이" 등이 명시되면 0
+ * - 그 외에는 알 수 없음(undefined): 임의 기본 구간으로 채우지 않습니다.
+ */
+export function deriveMinPerformance(entry: CatalogEntry): number | undefined {
+  if (hasConfirmedPerformanceStandard(entry.performanceStandard)) {
+    const tiers = parsePerformanceTiers(entry.performanceStandard, entry.category);
+    return tiers.length > 0 ? tiers[0] : 0;
+  }
+  if (entry.benefitSummary && NO_PERFORMANCE_PATTERN.test(entry.benefitSummary)) {
+    return 0;
+  }
+  return undefined;
+}
+
+/** 혜택 요약에서 실제로 파싱된(기본 0.7% 추정이 아닌) 혜택 카테고리 목록 */
+export function deriveBenefitCategories(entry: CatalogEntry): CategoryId[] {
+  if (!entry.benefitSummary) return [];
+  const benefits = catalogEntryToCard(entry).tiers[0]?.benefits ?? [];
+  return Array.from(new Set(benefits.filter((b) => !b.isFallback).map((b) => b.category)));
+}
 
 /**
  * 텍스트에서 검색용 토큰들을 추출합니다.
@@ -35,6 +66,12 @@ export interface CatalogSearchIndex {
   categoryMap: Map<string, number[]>;
   tokenMap: Map<string, Set<number>>;
   validInfoCardIds: Set<number>;
+  /** 혜택 카테고리 → 해당 혜택이 있는 카드 ID */
+  benefitCategoryMap: Map<CategoryId, Set<number>>;
+  /** 연회비가 확인된 카드의 연회비 */
+  annualFeeById: Map<number, number>;
+  /** 최소 전월실적 기준이 확인된 카드의 기준 금액 (0 = 실적 조건 없음) */
+  minPerformanceById: Map<number, number>;
 }
 
 /**
@@ -46,9 +83,29 @@ export function buildCatalogIndex(cards: CatalogEntry[] = catalogCards): Catalog
   const categoryMap = new Map<string, number[]>();
   const tokenMap = new Map<string, Set<number>>();
   const validInfoCardIds = new Set<number>();
+  const benefitCategoryMap = new Map<CategoryId, Set<number>>();
+  const annualFeeById = new Map<number, number>();
+  const minPerformanceById = new Map<number, number>();
 
   for (const card of cards) {
     cardMap.set(card.sourceId, card);
+
+    // 고급 필터용 인덱스: 혜택 카테고리 / 연회비 / 최소 전월실적
+    for (const categoryId of deriveBenefitCategories(card)) {
+      let set = benefitCategoryMap.get(categoryId);
+      if (!set) {
+        set = new Set<number>();
+        benefitCategoryMap.set(categoryId, set);
+      }
+      set.add(card.sourceId);
+    }
+    if (typeof card.annualFee === "number" && Number.isFinite(card.annualFee)) {
+      annualFeeById.set(card.sourceId, card.annualFee);
+    }
+    const minPerformance = deriveMinPerformance(card);
+    if (minPerformance !== undefined) {
+      minPerformanceById.set(card.sourceId, minPerformance);
+    }
 
     // 카드사별 인덱스
     if (card.issuer) {
@@ -90,6 +147,9 @@ export function buildCatalogIndex(cards: CatalogEntry[] = catalogCards): Catalog
     categoryMap,
     tokenMap,
     validInfoCardIds,
+    benefitCategoryMap,
+    annualFeeById,
+    minPerformanceById,
   };
 }
 
@@ -103,11 +163,99 @@ export function getDefaultCatalogIndex(): CatalogSearchIndex {
   return defaultIndex;
 }
 
+/** 혜택 카테고리 다중 선택 시 결합 방식: all = 모두 포함(교집합), any = 하나라도 포함(합집합) */
+export type BenefitCategoryMatch = "all" | "any";
+
+/** 전월실적 조건: none = 실적 조건 없음, 숫자 = 해당 금액 이하 */
+export type PerformanceFilter = "none" | number;
+
 export interface CatalogFilterOptions {
   query?: string;
   issuer?: string;
   type?: string;
   hideInsufficient?: boolean;
+  /** 혜택 카테고리 (빈 배열이면 미적용) */
+  benefitCategories?: CategoryId[];
+  benefitCategoryMatch?: BenefitCategoryMatch;
+  /** 연회비 상한(원). 연회비 정보가 없는 카드는 제외됩니다. */
+  maxAnnualFee?: number;
+  /** 전월실적 조건. 기준이 확인되지 않은 카드는 제외됩니다. */
+  performance?: PerformanceFilter;
+}
+
+/** 연회비 상한 선택지 */
+export const ANNUAL_FEE_CAP_OPTIONS: { value: number; label: string }[] = [
+  { value: 0, label: "무료" },
+  { value: 10000, label: "1만원 이하" },
+  { value: 20000, label: "2만원 이하" },
+  { value: 50000, label: "5만원 이하" },
+];
+
+/** 전월실적 조건 선택지 */
+export const PERFORMANCE_OPTIONS: { value: PerformanceFilter; label: string }[] = [
+  { value: "none", label: "실적 조건 없음" },
+  { value: 300000, label: "30만원 이하" },
+  { value: 500000, label: "50만원 이하" },
+];
+
+/** 고급 필터 조건 하나를 카드 ID가 통과하는지 판별합니다. */
+export function matchesAdvancedFilters(
+  sourceId: number,
+  options: Pick<CatalogFilterOptions, "benefitCategories" | "benefitCategoryMatch" | "maxAnnualFee" | "performance">,
+  index: CatalogSearchIndex,
+): boolean {
+  const { benefitCategories, benefitCategoryMatch = "any", maxAnnualFee, performance } = options;
+
+  if (benefitCategories && benefitCategories.length > 0) {
+    const has = (categoryId: CategoryId) => index.benefitCategoryMap.get(categoryId)?.has(sourceId) ?? false;
+    const ok = benefitCategoryMatch === "all" ? benefitCategories.every(has) : benefitCategories.some(has);
+    if (!ok) return false;
+  }
+
+  if (maxAnnualFee !== undefined) {
+    const fee = index.annualFeeById.get(sourceId);
+    if (fee === undefined || fee > maxAnnualFee) return false;
+  }
+
+  if (performance !== undefined) {
+    const min = index.minPerformanceById.get(sourceId);
+    if (min === undefined) return false;
+    if (performance === "none" ? min !== 0 : min > performance) return false;
+  }
+
+  return true;
+}
+
+export interface AdvancedFilterCounts {
+  benefitCategories: Record<string, number>;
+  annualFee: Record<number, number>;
+  performance: Record<string, number>;
+}
+
+/** 각 고급 필터 선택지에 해당하는 카드 수 (선택지 옆 표시 및 0건 선택지 비활성화용) */
+export function getAdvancedFilterCounts(index: CatalogSearchIndex = getDefaultCatalogIndex()): AdvancedFilterCounts {
+  const benefitCategories: Record<string, number> = {};
+  for (const [categoryId, ids] of index.benefitCategoryMap) {
+    benefitCategories[categoryId] = ids.size;
+  }
+
+  const annualFee: Record<number, number> = {};
+  for (const { value } of ANNUAL_FEE_CAP_OPTIONS) {
+    let count = 0;
+    for (const fee of index.annualFeeById.values()) if (fee <= value) count++;
+    annualFee[value] = count;
+  }
+
+  const performance: Record<string, number> = {};
+  for (const { value } of PERFORMANCE_OPTIONS) {
+    let count = 0;
+    for (const min of index.minPerformanceById.values()) {
+      if (value === "none" ? min === 0 : min <= value) count++;
+    }
+    performance[String(value)] = count;
+  }
+
+  return { benefitCategories, annualFee, performance };
 }
 
 /**
@@ -181,6 +329,9 @@ export function searchCatalogIndexed(
   // 2. 세부 정밀 조건 필터링 (완전 서브스트링 검증 및 부실 카드 제외)
   return sourceList.filter((c) => {
     if (hideInsufficient && !index.validInfoCardIds.has(c.sourceId)) {
+      return false;
+    }
+    if (!matchesAdvancedFilters(c.sourceId, options, index)) {
       return false;
     }
     if (trimmedQuery) {
