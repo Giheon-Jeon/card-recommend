@@ -331,3 +331,53 @@ describe("MyCardsPage Component", () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+describe("MyCardsPage - 직접 등록한 카드 (#142)", () => {
+  const emptyMyCards = {
+    ids: [],
+    add: vi.fn(),
+    remove: vi.fn(),
+    toggle: vi.fn(),
+    has: vi.fn(() => false),
+    importIds: vi.fn(() => 0),
+    clear: vi.fn(),
+  };
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it("카드를 직접 등록하면 목록에 나타나고, 수정·삭제할 수 있어야 한다", () => {
+    const confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(
+      <ToastProvider>
+        <MyCardsPage myCards={emptyMyCards} />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText("아직 직접 등록한 카드가 없습니다.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "카드 직접 등록" }));
+
+    fireEvent.change(screen.getByLabelText("카드 이름"), { target: { value: "동네 지역화폐" } });
+    fireEvent.change(screen.getByLabelText("전월실적 (원 이상)"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("1구간 혜택 1 카테고리"), { target: { value: "mart" } });
+    fireEvent.change(screen.getByLabelText("1구간 혜택 1 혜택률"), { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: "카드 등록" }));
+
+    const section = screen.getByTestId("custom-cards-section");
+    expect(section).toHaveTextContent("동네 지역화폐");
+    expect(section).toHaveTextContent("실적 조건 없음: 대형마트/슈퍼 7%");
+    expect(JSON.parse(localStorage.getItem("card-recommend:custom-cards")!)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "동네 지역화폐 수정" }));
+    expect(screen.getByLabelText("카드 이름")).toHaveValue("동네 지역화폐");
+    fireEvent.change(screen.getByLabelText("카드 이름"), { target: { value: "동네 지역화폐 2" } });
+    fireEvent.click(screen.getByRole("button", { name: "수정 내용 저장" }));
+    expect(section).toHaveTextContent("동네 지역화폐 2");
+
+    fireEvent.click(screen.getByRole("button", { name: "동네 지역화폐 2 삭제" }));
+    expect(confirmSpy).toHaveBeenCalled();
+    expect(screen.getByText("아직 직접 등록한 카드가 없습니다.")).toBeInTheDocument();
+    confirmSpy.mockRestore();
+  });
+});
