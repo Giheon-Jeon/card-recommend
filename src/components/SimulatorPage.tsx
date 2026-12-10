@@ -12,15 +12,27 @@ import { RecommendationResult } from "@/components/RecommendationResult";
 import { SpendingImporter } from "@/components/SpendingImporter";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ResultSummary } from "@/components/ResultSummary";
+import { buildSimulationShareUrl, type ShareFormatOptions } from "@/lib/recommendationShare";
+import { takeSpendingBackup } from "@/lib/shareLink";
+import { useToast } from "@/hooks/useToast";
 
 const ALL_CARD_TYPES: CardType[] = ["credit", "check"];
 /** 카드 비교 테이블에 표시할 "전체 카드" 모드의 최대 행 수 (전체 카탈로그를 다 그리면 느려지므로 상위 N개만 표시) */
 const ALL_CARDS_DISPLAY_LIMIT = 30;
 type SimulatorScope = "myCards" | "all";
 
+export interface SharedSpendingNotice {
+  /** 실제 금액이 아닌 비율(월 100만원 기준) 지출인지 */
+  ratioOnly: boolean;
+  /** 공유 지출로 바꾸기 전의 내 지출 백업이 있는지 */
+  hasBackup: boolean;
+}
+
 interface SimulatorPageProps {
   myCards: ReturnType<typeof useMyCards>;
   onGoToGallery: () => void;
+  /** 공유 링크로 지출을 불러온 경우 안내 (#146) */
+  sharedSpending?: SharedSpendingNotice | null;
 }
 
 /**
@@ -28,9 +40,20 @@ interface SimulatorPageProps {
  * "내 카드 중 추천"은 즐겨찾기(내 카드)만, "전체 카드 중 추천"은 카탈로그의 전체 카드를
  * 대상으로 지출 프로필 기준 최적 카드를 계산해 보여줍니다.
  */
-export function SimulatorPage({ myCards, onGoToGallery }: SimulatorPageProps) {
-  const { spending, updateCategory, resetSpending, applyImportedItems, applyPreset } =
+export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: SimulatorPageProps) {
+  const { spending, updateCategory, resetSpending, applyImportedItems, applyPreset, setSpending } =
     useSpendingProfile(categories);
+  const [sharedNotice, setSharedNotice] = useState(sharedSpending ?? null);
+  const toast = useToast();
+
+  const restoreMySpending = () => {
+    const backup = takeSpendingBackup(categories);
+    if (backup) {
+      setSpending(backup);
+      toast.success("공유 링크를 열기 전의 내 지출로 되돌렸습니다.");
+    }
+    setSharedNotice(null);
+  };
   const [cardTypes, setCardTypes] = useState<CardType[]>(ALL_CARD_TYPES);
   const [scope, setScope] = useState<SimulatorScope>("myCards");
 
@@ -135,6 +158,37 @@ export function SimulatorPage({ myCards, onGoToGallery }: SimulatorPageProps) {
         </div>
       ) : (
         <>
+          {sharedNotice && (
+            <output
+              data-testid="shared-spending-notice"
+              className="no-print flex flex-col gap-2 rounded-lg border border-line bg-accent-soft px-4 py-3 text-sm text-ink sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p>
+                {sharedNotice.ratioOnly
+                  ? "공유 링크의 지출 비율(월 100만원 기준)을 불러왔습니다. 실제 금액이 아닙니다."
+                  : "공유 링크의 지출을 불러왔습니다."}
+              </p>
+              <div className="flex shrink-0 items-center gap-1">
+                {sharedNotice.hasBackup && (
+                  <button
+                    type="button"
+                    onClick={restoreMySpending}
+                    className="h-8 rounded-md px-2.5 text-[13px] font-semibold text-accent-ink hover:bg-surface"
+                  >
+                    내 지출로 되돌리기
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSharedNotice(null)}
+                  className="h-8 rounded-md px-2.5 text-[13px] font-medium text-ink-subtle hover:bg-surface hover:text-ink"
+                >
+                  닫기
+                </button>
+              </div>
+            </output>
+          )}
+
           {/* 입력(왼쪽)과 결과 요약(오른쪽)을 나란히: 금액을 바꾸면 결과가 바로 옆에서 바뀜 */}
           <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
             <div className="flex min-w-0 flex-col gap-6">
@@ -166,6 +220,7 @@ export function SimulatorPage({ myCards, onGoToGallery }: SimulatorPageProps) {
               myCardIds={myCards.ids}
               onAddCards={handleAddPortfolioCards}
               monthlySpend={monthlySpend}
+              onGenerateShareLink={(options: ShareFormatOptions) => buildSimulationShareUrl(spending, options)}
             />
           </div>
           <div className="no-print">

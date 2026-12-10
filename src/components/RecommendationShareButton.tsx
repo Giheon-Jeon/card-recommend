@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { Share2, Copy, Check, ChevronDown, ShieldCheck } from "lucide-react";
+import { Share2, Copy, Check, ChevronDown, ShieldCheck, Link2 } from "lucide-react";
 import { useToast } from "@/hooks/useToast";
 import {
   shareOrCopyRecommendation,
@@ -18,6 +18,8 @@ interface RecommendationShareButtonProps {
   label?: string;
   /** 테스트 식별용 testid */
   testId?: string;
+  /** 시뮬레이션 재현 링크 생성 함수 (#146). 주어지면 "시뮬레이션 링크 복사" 액션을 표시 */
+  onGenerateLink?: (options: ShareFormatOptions) => string;
 }
 
 export function RecommendationShareButton({
@@ -26,6 +28,7 @@ export function RecommendationShareButton({
   variant = "secondary",
   label = "결과 공유",
   testId = "recommendation-share-btn",
+  onGenerateLink,
 }: RecommendationShareButtonProps) {
   const toast = useToast();
   const [copied, setCopied] = useState(false);
@@ -120,6 +123,21 @@ export function RecommendationShareButton({
     setIsOpen(false);
   };
 
+  const handleCopyLink = async () => {
+    if (!onGenerateLink) return;
+    const ok = await copyTextToClipboard(onGenerateLink({ includeSpendDetails }));
+    if (ok) {
+      const msg = includeSpendDetails
+        ? "시뮬레이션 링크를 복사했습니다. 링크에 지출 금액이 포함됩니다."
+        : "시뮬레이션 링크를 복사했습니다. 실제 금액 대신 지출 비율만 담겼습니다.";
+      setLiveAnnouncement(msg);
+      toast.success(msg);
+    } else {
+      toast.error("링크 복사에 실패했습니다.");
+    }
+    setIsOpen(false);
+  };
+
   const isPrimary = variant === "primary";
 
   return (
@@ -202,6 +220,7 @@ export function RecommendationShareButton({
             </label>
             <p className="mt-1 text-[10px] text-ink-subtle leading-tight">
               체크 해제 시 소비 총액 및 지출액을 숨기고 혜택 금액 위주로 안전하게 요약됩니다.
+              {onGenerateLink && " 링크에는 실제 금액 대신 지출 비율만 담깁니다."}
             </p>
           </div>
 
@@ -214,6 +233,18 @@ export function RecommendationShareButton({
               <Copy className="h-3.5 w-3.5 text-ink-subtle shrink-0" />
               <span>텍스트 클립보드에 복사</span>
             </button>
+
+            {onGenerateLink && (
+              <button
+                type="button"
+                onClick={handleCopyLink}
+                data-testid={`${testId}-copy-link`}
+                className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-semibold text-ink-muted hover:bg-sunken transition"
+              >
+                <Link2 className="h-3.5 w-3.5 text-ink-subtle shrink-0" aria-hidden="true" />
+                <span>시뮬레이션 링크 복사</span>
+              </button>
+            )}
 
             <button
               type="button"

@@ -284,3 +284,29 @@ describe("recommendationShare 유틸리티", () => {
     });
   });
 });
+
+describe("buildSimulationShareUrl / buildComparisonShareUrl (#146)", () => {
+  it("개인정보 보호 기본값에서는 실제 금액 대신 비율만 담아야 한다", async () => {
+    const { buildSimulationShareUrl } = await import("@/lib/recommendationShare");
+    const url = buildSimulationShareUrl({ cafe: 30000, transport: 90000 }, {}, "https://app.example/");
+    expect(url).toBe("https://app.example/#tab=simulator&spend=cafe.250000_transport.750000&ratio=1");
+    expect(url).not.toContain("30000");
+  });
+
+  it("세부 지출액 포함을 선택하면 실제 금액을 담아야 한다", async () => {
+    const { buildSimulationShareUrl } = await import("@/lib/recommendationShare");
+    const url = buildSimulationShareUrl(
+      { cafe: 30000, transport: 90000 },
+      { includeSpendDetails: true },
+      "https://app.example/",
+    );
+    expect(url).toBe("https://app.example/#tab=simulator&spend=cafe.30000_transport.90000");
+  });
+
+  it("비교 링크는 갤러리 탭과 비교 카드 ID를 담아야 한다", async () => {
+    const { buildComparisonShareUrl } = await import("@/lib/recommendationShare");
+    expect(buildComparisonShareUrl([5, 9], "https://app.example/#x")).toBe(
+      "https://app.example/#tab=gallery&compare=5_9",
+    );
+  });
+});

@@ -1,6 +1,7 @@
 import { formatWon } from "@/lib/format";
 import { getCategoryLabel } from "@/lib/loadCatalog";
-import type { Category } from "@/types/card";
+import type { Category, SpendingProfile } from "@/types/card";
+import { buildShareUrl, toRatioSpending } from "@/lib/urlState";
 import type { CardEvaluation, CategoryWinner } from "@/types/recommendation";
 import type { PortfolioRecommendation } from "@/types/portfolio";
 
@@ -192,4 +193,32 @@ export async function shareOrCopyRecommendation(data: {
 
   const copied = await copyTextToClipboard(data.text);
   return { action: "clipboard", success: copied };
+}
+
+/**
+ * [Issue #146] 현재 시뮬레이션 지출을 재현하는 공유 링크를 만듭니다.
+ * 개인정보 보호 옵션(includeSpendDetails=false)이면 실제 금액 대신 비율(월 100만원 기준)만 담습니다.
+ */
+export function buildSimulationShareUrl(
+  spending: SpendingProfile,
+  options: ShareFormatOptions = {},
+  baseUrl: string = typeof window !== "undefined" ? window.location.href : "",
+): string {
+  const includeAmounts = options.includeSpendDetails ?? false;
+  return buildShareUrl(
+    {
+      tab: "simulator",
+      spending: includeAmounts ? spending : toRatioSpending(spending),
+      ratioOnly: !includeAmounts,
+    },
+    baseUrl,
+  );
+}
+
+/** [Issue #146] 비교함에 담긴 카드를 그대로 열어 주는 공유 링크를 만듭니다. */
+export function buildComparisonShareUrl(
+  sourceIds: number[],
+  baseUrl: string = typeof window !== "undefined" ? window.location.href : "",
+): string {
+  return buildShareUrl({ tab: "gallery", compare: sourceIds }, baseUrl);
 }

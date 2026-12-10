@@ -1,5 +1,7 @@
 import { useMemo, useRef, useState } from "react";
-import { Printer } from "lucide-react";
+import { Link2, Printer } from "lucide-react";
+import { buildComparisonShareUrl, copyTextToClipboard } from "@/lib/recommendationShare";
+import { useToast } from "@/hooks/useToast";
 import type { CatalogEntry } from "@/types/catalog";
 import { formatWon, formatRate } from "@/lib/format";
 import { categories, formatPerformanceStandard } from "@/lib/loadCatalog";
@@ -48,6 +50,13 @@ export function CardComparisonModal({
   onRemoveCard,
 }: CardComparisonModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const toast = useToast();
+
+  const handleCopyLink = async () => {
+    const ok = await copyTextToClipboard(buildComparisonShareUrl(cards.map((c) => c.sourceId)));
+    if (ok) toast.success("비교 링크를 복사했습니다. 링크를 열면 같은 카드 비교표가 바로 열립니다.");
+    else toast.error("링크 복사에 실패했습니다.");
+  };
 
   useModalBehavior(dialogRef, isOpen, onClose);
 
@@ -141,6 +150,15 @@ export function CardComparisonModal({
             </p>
           </div>
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleCopyLink}
+              data-testid="copy-comparison-link-btn"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-sunken hover:text-ink"
+            >
+              <Link2 className="h-3.5 w-3.5 text-ink-subtle" aria-hidden="true" />
+              <span>링크 복사</span>
+            </button>
             <button
               type="button"
               onClick={() => {

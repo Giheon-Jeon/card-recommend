@@ -4,9 +4,15 @@ import { useToast } from "@/hooks/useToast";
 
 export const MAX_COMPARE_COUNT = 3;
 
-export function useCardComparison() {
-  const [selectedCards, setSelectedCards] = useState<CatalogEntry[]>([]);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+/**
+ * @param initialCards 공유 링크 등으로 미리 담아 둘 카드 (최대 MAX_COMPARE_COUNT장)
+ * 초기 카드가 2장 이상이면 비교 모달을 바로 엽니다.
+ */
+export function useCardComparison(initialCards: CatalogEntry[] = []) {
+  const [selectedCards, setSelectedCards] = useState<CatalogEntry[]>(() =>
+    initialCards.slice(0, MAX_COMPARE_COUNT),
+  );
+  const [isModalOpen, setIsModalOpen] = useState(() => initialCards.length >= 2);
   const toast = useToast();
 
   const isSelected = useCallback(
