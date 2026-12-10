@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self' 'sha256-OGxEwTuj2HRoDcnTfntL2izlWTnn4jyQJRmW8fhspJA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://d1c5n4ri2guedi.cloudfront.net; font-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+      content="default-src 'self'; script-src 'self' 'sha256-OGxEwTuj2HRoDcnTfntL2izlWTnn4jyQJRmW8fhspJA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://d1c5n4ri2guedi.cloudfront.net https://www.mangomarket.ai.kr https://storage.googleapis.com/mango-verified-img/; font-src 'self' data:; connect-src 'self' https://generativelanguage.googleapis.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
     />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/favicon.svg" />
@@ -27,5 +27,9 @@
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
+    <!-- 검은망고 등록 서비스 배지 (모바일에서는 하단 고정 탭바 높이만큼 여백 확보) -->
+    <footer class="no-print flex justify-center bg-paper px-4 pt-2 pb-[calc(var(--tabbar-h)+1.5rem)] sm:pb-10">
+      <a href="https://www.mangomarket.ai.kr/service/cardrecommend?ref=cardrecommend&src=badge" target="_blank" rel="noopener"><img src="https://www.mangomarket.ai.kr/assets/img/bm/badge-light.svg" alt="카드 추천 웹 - 검은망고 등록 서비스" width="220" height="48" /></a>
+    </footer>
   </body>
 </html>

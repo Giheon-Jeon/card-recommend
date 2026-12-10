@@ -34,7 +34,9 @@ describe("Content-Security-Policy 설정 검증", () => {
     expect(csp).not.toMatch(/script-src[^;]*'unsafe-inline'/);
     expect(csp).toContain("connect-src 'self' https://generativelanguage.googleapis.com");
     expect(csp).toContain("object-src 'none'");
-    expect(csp).toContain("img-src 'self' data: blob: https://d1c5n4ri2guedi.cloudfront.net");
+    expect(csp).toContain(
+      "img-src 'self' data: blob: https://d1c5n4ri2guedi.cloudfront.net https://www.mangomarket.ai.kr https://storage.googleapis.com/mango-verified-img/",
+    );
     // meta 태그에서 브라우저 경고를 유발하는 frame-ancestors는 제외되어야 한다
     expect(csp).not.toContain("frame-ancestors");
   });
@@ -50,6 +52,16 @@ describe("Content-Security-Policy 설정 검증", () => {
     expect(cspHeader!.value).toContain(
       "connect-src 'self' https://generativelanguage.googleapis.com",
     );
+    expect(cspHeader!.value).toContain(
+      "img-src 'self' data: blob: https://d1c5n4ri2guedi.cloudfront.net https://www.mangomarket.ai.kr https://storage.googleapis.com/mango-verified-img/",
+    );
     expect(cspHeader!.value).toContain("frame-ancestors 'none'");
+  });
+
+  it("index.html의 </body> 직전에 검은망고 등록 배지가 새 창 링크로 들어 있다", () => {
+    const badgeMatch = indexHtml.match(
+      /<a href="https:\/\/www\.mangomarket\.ai\.kr\/service\/cardrecommend\?ref=cardrecommend&src=badge" target="_blank" rel="noopener"><img src="https:\/\/www\.mangomarket\.ai\.kr\/assets\/img\/bm\/badge-light\.svg"[^>]*alt="[^"]+"[^>]*\/><\/a>\s*<\/footer>\s*<\/body>/,
+    );
+    expect(badgeMatch).not.toBeNull();
   });
 });
