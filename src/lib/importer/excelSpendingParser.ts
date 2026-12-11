@@ -9,6 +9,7 @@ import {
   parseCsvRows,
   decodeCsvBuffer,
 } from "@/lib/importer/csvSpendingParser";
+import { validateExcelFile } from "@/lib/importer/statementFileValidation";
 
 /**
  * [Issue #98] 금융사 엑셀(.xlsx/.xls) 지출 명세서 직접 업로드 및 자동 시트 파싱 지원
@@ -17,44 +18,6 @@ import {
  * - 주요 8개 카드사(신한, 현대, 삼성, KB국민, 롯데, 우리, 하나, NH농협) 엑셀 양식 헤더 자동 매핑
  * - 승인/취소 상태에 따른 음수 환불 금액 처리 및 커스텀 가맹점 규칙 우선 카테고리 자동 추론
  */
-
-export const MAX_EXCEL_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-
-export interface ExcelValidationResult {
-  isValid: boolean;
-  error?: string;
-}
-
-/**
- * 업로드된 엑셀 파일의 기본 크기 및 확장자 유효성 검증
- */
-export function validateExcelFile(file: File): ExcelValidationResult {
-  if (file.size > MAX_EXCEL_FILE_SIZE) {
-    return {
-      isValid: false,
-      error: "엑셀 파일 크기는 최대 10MB 이하만 업로드 가능합니다.",
-    };
-  }
-
-  const fileName = file.name.toLowerCase();
-  const fileExt = fileName.substring(fileName.lastIndexOf("."));
-  const isExcelExt = fileExt === ".xlsx" || fileExt === ".xls";
-  const isExcelMime =
-    !file.type ||
-    file.type.includes("sheet") ||
-    file.type.includes("excel") ||
-    file.type === "application/vnd.ms-excel" ||
-    file.type === "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-
-  if (!isExcelExt && !isExcelMime) {
-    return {
-      isValid: false,
-      error: "올바른 엑셀 형식의 파일(.xlsx, .xls)을 선택해 주세요.",
-    };
-  }
-
-  return { isValid: true };
-}
 
 /**
  * 엑셀 컬럼명(A, B, ..., Z, AA, AB...)을 0-based 열 인덱스로 변환

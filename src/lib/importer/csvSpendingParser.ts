@@ -5,6 +5,7 @@ import {
   getStoredMerchantRules,
   type CustomMerchantRule,
 } from "@/lib/importer/merchantRules";
+import { validateCsvFile } from "@/lib/importer/statementFileValidation";
 
 /**
  * [Issue #63] 카드사 결제 내역 CSV 파일 업로드 및 자동 인코딩/카테고리 파싱
@@ -14,42 +15,6 @@ import {
  * - 결제 취소 및 부분 환불 내역 음수 금액 변환
  * - 키워드 및 업종명 사전 기반 소비 카테고리 자동 추론
  */
-
-/**
- * 업로드 허용 최대 CSV 파일 크기 (5MB) 및 지원 파일 형식 정의
- */
-const MAX_CSV_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-
-export interface CsvValidationResult {
-  isValid: boolean;
-  error?: string;
-}
-
-/**
- * 업로드된 CSV 파일의 기본 크기 및 확장자 유효성 검증
- */
-export function validateCsvFile(file: File): CsvValidationResult {
-  if (file.size > MAX_CSV_FILE_SIZE) {
-    return {
-      isValid: false,
-      error: "CSV 파일 크기는 최대 5MB 이하만 업로드 가능합니다.",
-    };
-  }
-
-  const fileName = file.name.toLowerCase();
-  const fileExt = fileName.substring(fileName.lastIndexOf("."));
-  const isCsvExt = fileExt === ".csv" || fileExt === ".txt";
-  const isCsvMime = !file.type || file.type.includes("csv") || file.type.includes("text") || file.type === "application/vnd.ms-excel";
-
-  if (!isCsvExt && !isCsvMime) {
-    return {
-      isValid: false,
-      error: "올바른 CSV 형식의 파일(.csv)을 선택해 주세요.",
-    };
-  }
-
-  return { isValid: true };
-}
 
 /**
  * 브라우저 환경에서 ArrayBuffer 바이너리 데이터를 UTF-8 또는 EUC-KR/CP949로 자동 감지하여 디코딩

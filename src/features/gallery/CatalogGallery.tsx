@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ArrowUp, Check, EyeOff, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import type { CatalogEntry } from "@/types/catalog";
 import type { MyCards } from "@/lib/my-cards/myCards";
@@ -38,6 +38,9 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
       .filter((entry): entry is CatalogEntry => Boolean(entry)),
   );
   const comparison = useCardComparison(initialCompareCards);
+  // 카드 타일은 memo로 감싸져 있으므로, 검색어 입력마다 모든 타일이 다시 그려지지 않도록 핸들러를 고정합니다.
+  const { toggle: toggleMyCardId } = myCards;
+  const toggleMyCard = useCallback((entry: CatalogEntry) => toggleMyCardId(entry.sourceId), [toggleMyCardId]);
 
   // 단축키(App)에서 보내는 비교 창 열기/닫기 요청
   useEffect(() => {
@@ -232,7 +235,7 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
                 entry={entry}
                 onSelect={setSelected}
                 inMyCards={myCards.has(entry.sourceId)}
-                onToggleMyCards={(e) => myCards.toggle(e.sourceId)}
+                onToggleMyCards={toggleMyCard}
                 isCompared={comparison.isSelected(entry.sourceId)}
                 onToggleCompare={comparison.toggleCard}
               />
@@ -258,7 +261,7 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
         entry={selected}
         onClose={() => setSelected(null)}
         inMyCards={selected ? myCards.has(selected.sourceId) : false}
-        onToggleMyCards={(e) => myCards.toggle(e.sourceId)}
+        onToggleMyCards={toggleMyCard}
       />
 
       <CardComparisonDrawer
@@ -273,7 +276,7 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
         cards={comparison.selectedCards}
         onClose={comparison.closeModal}
         inMyCards={(id) => myCards.has(id)}
-        onToggleMyCards={(e) => myCards.toggle(e.sourceId)}
+        onToggleMyCards={toggleMyCard}
         onRemoveCard={comparison.removeCard}
       />
 

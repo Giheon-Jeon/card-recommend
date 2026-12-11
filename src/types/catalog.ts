@@ -9,5 +9,4 @@ export interface CatalogEntry {
   imageUrl?: string;
   benefitSummary?: string;
   performanceStandard?: string;
-  fetchedAt: string;
 }

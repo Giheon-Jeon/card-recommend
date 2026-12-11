@@ -13,7 +13,6 @@ const sampleCreditCard: CatalogEntry = {
   annualFeeText: "국내전용 15,000원 / 해외겸용 18,000원",
   benefitSummary: "공과금 10% 할인, 편의점 10% 할인, 병원/약국 10% 할인",
   performanceStandard: "전월 30만원 이상",
-  fetchedAt: "2026-03-01",
 };
 
 const sampleCheckCard: CatalogEntry = {
@@ -25,7 +24,6 @@ const sampleCheckCard: CatalogEntry = {
   annualFee: 0,
   benefitSummary: "스타벅스 10% 할인, 편의점 5% 할인, 이동통신 2,500원 환급",
   performanceStandard: "전월 20만원 이상",
-  fetchedAt: "2026-03-01",
 };
 
 describe("CardDetailModal Component", () => {

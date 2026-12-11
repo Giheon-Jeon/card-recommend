@@ -72,7 +72,6 @@ describe("cardExclusionParser", () => {
         category: "신용",
         benefitSummary: "도시가스 10% 할인, 상품권 충전 제외",
         performanceStandard: "전월 40만원 이상 (아파트관리비 제외)",
-        fetchedAt: "2026-03-01",
       };
 
       const result = getExclusionsForCatalogEntry(entry);

@@ -36,7 +36,6 @@ describe("catalogIndex - buildCatalogIndex & searchCatalogIndexed", () => {
       category: "신용",
       annualFee: 15000,
       benefitSummary: "공과금 10%, 마트 10% 할인",
-      fetchedAt: "2026-01-01",
     },
     {
       sourceId: 102,
@@ -46,7 +45,6 @@ describe("catalogIndex - buildCatalogIndex & searchCatalogIndexed", () => {
       category: "신용",
       annualFee: 15000,
       benefitSummary: "KB Pay 10%, 음식점 10% 할인",
-      fetchedAt: "2026-01-01",
     },
     {
       sourceId: 103,
@@ -56,7 +54,6 @@ describe("catalogIndex - buildCatalogIndex & searchCatalogIndexed", () => {
       category: "체크",
       annualFee: 0,
       benefitSummary: "전가맹점 0.2% 포인트 적립",
-      fetchedAt: "2026-01-01",
     },
     {
       sourceId: 104,
@@ -65,7 +62,6 @@ describe("catalogIndex - buildCatalogIndex & searchCatalogIndexed", () => {
       issuer: "현대카드",
       category: "신용",
       benefitSummary: "",
-      fetchedAt: "2026-01-01",
     },
   ];
 
@@ -126,7 +122,7 @@ describe("catalogIndex - buildCatalogIndex & searchCatalogIndexed", () => {
 });
 
 describe("catalogIndex - 고급 필터 (#144)", () => {
-  const base = { sourceUrl: "", fetchedAt: "2026-01-01" };
+  const base = { sourceUrl: "" };
   const cards: CatalogEntry[] = [
     { ...base, sourceId: 1, name: "카페교통 카드", issuer: "A카드", category: "신용", annualFee: 15000,
       benefitSummary: "스타벅스 20% 할인, 대중교통 10% 할인" },

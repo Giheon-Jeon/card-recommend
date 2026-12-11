@@ -10,7 +10,6 @@ const entry = (sourceId: number, issuer: string, annualFee?: number, benefitSumm
   category: "신용",
   annualFee,
   benefitSummary,
-  fetchedAt: "2026-01-01T00:00:00.000Z",
 });
 
 describe("summarizeMyCards", () => {

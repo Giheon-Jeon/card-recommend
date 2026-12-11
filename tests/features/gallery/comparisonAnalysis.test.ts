@@ -10,7 +10,6 @@ const card = (sourceId: number, annualFee: number, benefitSummary: string): Cata
   category: "신용",
   annualFee,
   benefitSummary,
-  fetchedAt: "",
 });
 
 describe("analyzeComparison", () => {
