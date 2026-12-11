@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { categories } from "@/lib/catalog/loadCatalog";
 import { sanitizeCustomCards, type CustomCard } from "@/lib/my-cards/customCards";
+import { readJson, writeJson } from "@/lib/storage";
 
 const STORAGE_KEY = "card-recommend:my-cards";
 const STORAGE_META_KEY = "card-recommend:my-cards-meta";
@@ -95,6 +96,11 @@ export function normalizeExpiryDate(value: unknown): string | undefined {
   return undefined;
 }
 
+/** 카드에 저장할 만한 메타(발급월·연회비 청구월·유효기간)가 하나라도 있는지 */
+function hasAnyMeta(meta: MyCardMeta): boolean {
+  return meta.issuedMonth !== undefined || meta.annualFeeMonth !== undefined || meta.expiryDate !== undefined;
+}
+
 /**
  * 카드 메타데이터 객체를 정제합니다.
  */
@@ -178,14 +184,7 @@ export function migrateMyCardsData(
 }
 
 export function exportMyCards(ids: number[], items?: MyCardItem[], customCards?: CustomCard[]): string {
-  const hasMetadata =
-    Array.isArray(items) &&
-    items.some(
-      (item) =>
-        item.issuedMonth !== undefined ||
-        item.annualFeeMonth !== undefined ||
-        item.expiryDate !== undefined,
-    );
+  const hasMetadata = Array.isArray(items) && items.some(hasAnyMeta);
 
   const data: MyCardsBackupData = {
     version: 1,
@@ -301,58 +300,20 @@ export function downloadMyCardsBackup(ids: number[], items?: MyCardItem[], custo
 }
 
 function readStoredState(): { ids: number[]; metaMap: Record<number, MyCardMeta> } {
-  try {
-    const rawCards = localStorage.getItem(STORAGE_KEY);
-    const rawMeta = localStorage.getItem(STORAGE_META_KEY);
+  const migrated = migrateMyCardsData(readJson(STORAGE_KEY) ?? [], readJson(STORAGE_META_KEY));
 
-    const parsedCards = rawCards ? JSON.parse(rawCards) : [];
-    const parsedMeta = rawMeta ? JSON.parse(rawMeta) : undefined;
-
-    const migrated = migrateMyCardsData(parsedCards, parsedMeta);
-    const ids: number[] = [];
-    const metaMap: Record<number, MyCardMeta> = {};
-
-    for (const item of migrated) {
-      ids.push(item.sourceId);
-      const meta = sanitizeCardMeta(item);
-      if (
-        meta.issuedMonth !== undefined ||
-        meta.annualFeeMonth !== undefined ||
-        meta.expiryDate !== undefined
-      ) {
-        metaMap[item.sourceId] = meta;
-      }
-    }
-
-    return { ids, metaMap };
-  } catch {
-    return { ids: [], metaMap: {} };
+  const ids: number[] = [];
+  const metaMap: Record<number, MyCardMeta> = {};
+  for (const item of migrated) {
+    ids.push(item.sourceId);
+    const meta = sanitizeCardMeta(item);
+    if (hasAnyMeta(meta)) metaMap[item.sourceId] = meta;
   }
-}
-
-/**
- * localStorage 쓰기 실패(QuotaExceededError, Safari 사생활 보호 모드 등)가
- * 상태 업데이트 도중 예외로 번져 앱 전체가 ErrorBoundary로 떨어지지 않도록 방어합니다.
- * 저장에 실패해도 화면 상태는 유지되며, 새로고침 시에만 유실됩니다.
- */
-function safeSetItem(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value);
-  } catch (error) {
-    console.warn(`내 카드 저장소(${key})에 쓰지 못했습니다:`, error);
-  }
-}
-
-function safeRemoveItem(key: string) {
-  try {
-    localStorage.removeItem(key);
-  } catch (error) {
-    console.warn(`내 카드 저장소(${key})를 비우지 못했습니다:`, error);
-  }
+  return { ids, metaMap };
 }
 
 function writeStoredIds(ids: number[]) {
-  safeSetItem(STORAGE_KEY, JSON.stringify(ids));
+  writeJson(STORAGE_KEY, ids);
 }
 
 function writeStoredMetaMap(metaMap: Record<number, MyCardMeta>) {
@@ -360,22 +321,9 @@ function writeStoredMetaMap(metaMap: Record<number, MyCardMeta>) {
   for (const [key, val] of Object.entries(metaMap)) {
     const id = parseInt(key, 10);
     const sanitized = sanitizeCardMeta(val);
-    if (
-      Number.isInteger(id) &&
-      id > 0 &&
-      (sanitized.issuedMonth !== undefined ||
-        sanitized.annualFeeMonth !== undefined ||
-        sanitized.expiryDate !== undefined)
-    ) {
-      cleanMap[id] = sanitized;
-    }
+    if (Number.isInteger(id) && id > 0 && hasAnyMeta(sanitized)) cleanMap[id] = sanitized;
   }
-
-  if (Object.keys(cleanMap).length === 0) {
-    safeRemoveItem(STORAGE_META_KEY);
-  } else {
-    safeSetItem(STORAGE_META_KEY, JSON.stringify(cleanMap));
-  }
+  writeJson(STORAGE_META_KEY, Object.keys(cleanMap).length > 0 ? cleanMap : null);
 }
 
 /**
@@ -442,15 +390,8 @@ export function useMyCards() {
         const sanitized = sanitizeCardMeta(merged);
         const next = { ...prev };
 
-        if (
-          sanitized.issuedMonth === undefined &&
-          sanitized.annualFeeMonth === undefined &&
-          sanitized.expiryDate === undefined
-        ) {
-          delete next[sourceId];
-        } else {
-          next[sourceId] = sanitized;
-        }
+        if (hasAnyMeta(sanitized)) next[sourceId] = sanitized;
+        else delete next[sourceId];
 
         writeStoredMetaMap(next);
         return next;
@@ -525,11 +466,7 @@ export function useMyCards() {
           const base = mode === "overwrite" ? {} : { ...prev };
           for (const item of importedItems) {
             const sanitized = sanitizeCardMeta(item);
-            if (
-              sanitized.issuedMonth !== undefined ||
-              sanitized.annualFeeMonth !== undefined ||
-              sanitized.expiryDate !== undefined
-            ) {
+            if (hasAnyMeta(sanitized)) {
               base[item.sourceId] = {
                 ...(base[item.sourceId] ?? {}),
                 ...sanitized,
@@ -541,7 +478,7 @@ export function useMyCards() {
         });
       } else if (mode === "overwrite") {
         setMetaMap({});
-        safeRemoveItem(STORAGE_META_KEY);
+        writeJson(STORAGE_META_KEY, null);
       }
 
       return affectedCount;
@@ -553,7 +490,7 @@ export function useMyCards() {
     setIds([]);
     setMetaMap({});
     writeStoredIds([]);
-    safeRemoveItem(STORAGE_META_KEY);
+    writeJson(STORAGE_META_KEY, null);
   }, []);
 
   return {

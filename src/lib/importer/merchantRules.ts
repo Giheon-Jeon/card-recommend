@@ -7,6 +7,8 @@
  * - 파서 연동용 우선순위 매칭 엔진
  */
 
+import { isPlainObject, readJson, writeJson } from "@/lib/storage";
+
 export interface CustomMerchantRule {
   id: string;
   keyword: string;
@@ -50,43 +52,26 @@ export function validateMerchantRuleKeyword(
  * 저장된 사용자 정의 가맹점 분류 룰 읽기
  */
 export function getStoredMerchantRules(): CustomMerchantRule[] {
-  if (typeof window === "undefined" || !window.localStorage) {
-    return [];
-  }
+  const stored = readJson(MERCHANT_RULES_STORAGE_KEY);
+  if (!Array.isArray(stored)) return [];
 
-  try {
-    const raw = localStorage.getItem(MERCHANT_RULES_STORAGE_KEY);
-    if (!raw) return [];
-
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-
-    return parsed.filter(
-      (item): item is CustomMerchantRule =>
-        Boolean(item) &&
-        typeof item === "object" &&
-        typeof item.id === "string" &&
-        typeof item.keyword === "string" &&
-        item.keyword.trim().length > 0 &&
-        typeof item.category === "string" &&
-        item.category.trim().length > 0
-    );
-  } catch {
-    return [];
-  }
+  return stored.filter(
+    (item): item is CustomMerchantRule =>
+      isPlainObject(item) &&
+      typeof item.id === "string" &&
+      typeof item.keyword === "string" &&
+      item.keyword.trim().length > 0 &&
+      typeof item.category === "string" &&
+      item.category.trim().length > 0
+  );
 }
 
 /**
  * 사용자 정의 가맹점 분류 룰 저장 및 갱신 이벤트 전파
  */
 export function saveStoredMerchantRules(rules: CustomMerchantRule[]): void {
-  if (typeof window === "undefined" || !window.localStorage) return;
-
-  try {
-    localStorage.setItem(MERCHANT_RULES_STORAGE_KEY, JSON.stringify(rules));
+  if (writeJson(MERCHANT_RULES_STORAGE_KEY, rules)) {
     window.dispatchEvent(new CustomEvent(MERCHANT_RULES_EVENT, { detail: rules }));
-  } catch {
-    // QuotaExceededError 등 예외 방어
   }
 }
 
