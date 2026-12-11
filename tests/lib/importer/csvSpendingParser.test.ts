@@ -6,9 +6,9 @@ import {
   parseAmountValue,
   inferCategory,
   parseCsvContent,
-  validateCsvFile,
   parseCsvFile,
 } from "@/lib/importer/csvSpendingParser";
+import { validateCsvFile } from "@/lib/importer/statementFileValidation";
 
 describe("csvSpendingParser 유틸리티 테스트", () => {
   describe("validateCsvFile", () => {

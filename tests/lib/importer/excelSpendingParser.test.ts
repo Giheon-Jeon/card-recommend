@@ -1,6 +1,5 @@
 import { describe, it, expect } from "vitest";
 import {
-  validateExcelFile,
   columnNameToIndex,
   extractColName,
   decodeXmlEntities,
@@ -12,8 +11,8 @@ import {
   processExcelRows,
   parseExcelFile,
   parseExcelBufferToRows,
-  MAX_EXCEL_FILE_SIZE,
 } from "@/lib/importer/excelSpendingParser";
+import { MAX_EXCEL_FILE_SIZE, validateExcelFile } from "@/lib/importer/statementFileValidation";
 import type { CustomMerchantRule } from "@/lib/importer/merchantRules";
 
 describe("excelSpendingParser", () => {

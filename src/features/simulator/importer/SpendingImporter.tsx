@@ -1,8 +1,7 @@
-import { useState, type ComponentType } from "react";
+import { lazy, Suspense, useState, type ComponentType } from "react";
 import { AlertCircle, FileSpreadsheet, FileText, HelpCircle, RefreshCw, SlidersHorizontal, Upload, Zap } from "lucide-react";
 import { parseTextLocally, parseWithGemini, type ParsedSpendingItem } from "@/lib/importer/importerParser";
-import { parseCsvFile, validateCsvFile } from "@/lib/importer/csvSpendingParser";
-import { parseExcelFile, validateExcelFile } from "@/lib/importer/excelSpendingParser";
+import { validateCsvFile, validateExcelFile } from "@/lib/importer/statementFileValidation";
 import { GEMINI_MODEL_LABEL } from "@/lib/geminiConfig";
 import type { Category } from "@/types/card";
 import type { ImportMode } from "@/types/importer";
@@ -11,7 +10,6 @@ import { useToast } from "@/contexts/useToast";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { ApiKeySettings } from "@/features/simulator/importer/ApiKeySettings";
 import { ParsedItemsTable } from "@/features/simulator/importer/ParsedItemsTable";
-import { MerchantRulesModal } from "@/features/simulator/importer/MerchantRulesModal";
 import { DemoTab } from "@/features/simulator/importer/DemoTab";
 import type { DemoScenario } from "@/features/simulator/importer/demoScenarios";
 import { TextTab } from "@/features/simulator/importer/TextTab";
@@ -27,6 +25,10 @@ interface SpendingImporterProps {
 
 type TabId = "demo" | "csv" | "text" | "image";
 
+/** 가맹점 규칙 관리 창은 열 때만 불러옵니다. */
+const MerchantRulesModal = lazy(() =>
+  import("@/features/simulator/importer/MerchantRulesModal").then((m) => ({ default: m.MerchantRulesModal })),
+);
 const TABS: { id: TabId; label: string; icon: ComponentType<{ className?: string }> }[] = [
   { id: "demo", label: "체험용 데모", icon: HelpCircle },
   { id: "csv", label: "엑셀 / CSV 명세서", icon: FileSpreadsheet },
@@ -118,8 +120,11 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
       return;
     }
     void runAnalysis(async () => {
+      // 명세서 파서는 크기가 커서 실제로 분석할 때만 불러옵니다.
       const isExcel = isExcelFile(statementFile);
-      const result = isExcel ? await parseExcelFile(statementFile) : await parseCsvFile(statementFile);
+      const result = isExcel
+        ? await import("@/lib/importer/excelSpendingParser").then((m) => m.parseExcelFile(statementFile))
+        : await import("@/lib/importer/csvSpendingParser").then((m) => m.parseCsvFile(statementFile));
       setParsedItems(result);
       toast.success(`${isExcel ? "엑셀" : "CSV"} 명세서에서 ${result.length}건의 지출 내역을 성공적으로 추출했습니다.`);
     }, "명세서 파일 분석 중 에러가 발생했습니다.");
@@ -295,7 +300,11 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
         </ErrorBoundary>
       )}
 
-      <MerchantRulesModal isOpen={isRulesModalOpen} onClose={() => setIsRulesModalOpen(false)} categories={categories} />
+      {isRulesModalOpen && (
+        <Suspense fallback={null}>
+          <MerchantRulesModal isOpen onClose={() => setIsRulesModalOpen(false)} categories={categories} />
+        </Suspense>
+      )}
     </section>
   );
 }
