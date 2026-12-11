@@ -1,56 +1,37 @@
-import { useMemo, useState, useEffect, useRef } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowUp, Check, EyeOff, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
 import type { CatalogEntry } from "@/types/catalog";
-import { catalogIssuers, catalogTypes, categories, getCategoryLabel } from "@/lib/catalog/loadCatalog";
-import {
-  ANNUAL_FEE_CAP_OPTIONS,
-  PERFORMANCE_OPTIONS,
-  getAdvancedFilterCounts,
-  getDefaultCatalogIndex,
-  searchCatalogIndexed,
-  type BenefitCategoryMatch,
-  type PerformanceFilter,
-} from "@/lib/catalog/catalogIndex";
-import type { CategoryId } from "@/types/card";
-import type { useMyCards } from "@/lib/my-cards/myCards";
-import { CatalogCardTile } from "@/features/gallery/CatalogCardTile";
+import type { MyCards } from "@/lib/my-cards/myCards";
+import { catalogIssuers, catalogTypes } from "@/lib/catalog/loadCatalog";
+import { getAdvancedFilterCounts, getDefaultCatalogIndex, searchCatalogIndexed } from "@/lib/catalog/catalogIndex";
+import { CATALOG_SORT_OPTIONS, sortCatalog, type CatalogSortOption } from "@/lib/catalog/catalogSort";
+import { useDebounce } from "@/hooks/useDebounce";
+import { useIncrementalList } from "@/hooks/useIncrementalList";
 import { CardDetailModal } from "@/components/CardDetailModal";
+import { CatalogCardTile } from "@/features/gallery/CatalogCardTile";
 import { CardComparisonDrawer } from "@/features/gallery/CardComparisonDrawer";
 import { CardComparisonModal } from "@/features/gallery/CardComparisonModal";
-import { useDebounce } from "@/hooks/useDebounce";
+import { AdvancedFilterPanel, ActiveFilterChips } from "@/features/gallery/AdvancedFilterPanel";
 import { useCardComparison } from "@/features/gallery/useCardComparison";
+import { countAdvancedFilters, INITIAL_GALLERY_FILTERS, type GalleryFilters } from "@/features/gallery/galleryFilters";
 
 const PAGE_SIZE = 20;
 
+const SELECT_CLASS =
+  "h-10 shrink-0 rounded-lg border border-line bg-surface pl-3 pr-8 text-sm text-ink outline-none transition-colors hover:border-line-strong focus:border-accent";
+
 interface CatalogGalleryProps {
-  myCards: ReturnType<typeof useMyCards>;
+  myCards: MyCards;
   /** 공유 링크로 전달된 비교 카드 ID (#146) */
   initialCompareIds?: number[];
 }
 
-export type CatalogSortOption =
-  | "default"
-  | "popular"
-  | "benefit-desc"
-  | "fee-asc"
-  | "fee-desc"
-  | "name-asc"
-  | "newest";
-
+/** 카드 갤러리: 전체 카탈로그 검색·필터·정렬, 카드 상세와 최대 3장 비교 */
 export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryProps) {
-  const [query, setQuery] = useState("");
-  const [issuer, setIssuer] = useState<string>("");
-  const [type, setType] = useState<string>("");
-  const [sortOption, setSortOption] = useState<CatalogSortOption>("default");
-  const [hideInsufficient, setHideInsufficient] = useState(false);
+  const [filters, setFilters] = useState<GalleryFilters>(INITIAL_GALLERY_FILTERS);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [benefitCategories, setBenefitCategories] = useState<CategoryId[]>([]);
-  const [categoryMatch, setCategoryMatch] = useState<BenefitCategoryMatch>("any");
-  const [maxAnnualFee, setMaxAnnualFee] = useState<number | undefined>(undefined);
-  const [performance, setPerformance] = useState<PerformanceFilter | undefined>(undefined);
-  const advancedCounts = useMemo(() => getAdvancedFilterCounts(), []);
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [selected, setSelected] = useState<CatalogEntry | null>(null);
+  const advancedCounts = useMemo(() => getAdvancedFilterCounts(), []);
   const [initialCompareCards] = useState(() =>
     (initialCompareIds ?? [])
       .map((id) => getDefaultCatalogIndex().cardMap.get(id))
@@ -58,165 +39,44 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
   );
   const comparison = useCardComparison(initialCompareCards);
 
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
-
+  // 단축키(App)에서 보내는 비교 창 열기/닫기 요청
   useEffect(() => {
-    const handleToggleCompare = () => {
-      if (comparison.isModalOpen) {
-        comparison.closeModal();
-      } else {
-        comparison.openModal();
-      }
-    };
-
+    const handleToggleCompare = () => (comparison.isModalOpen ? comparison.closeModal() : comparison.openModal());
     window.addEventListener("card-tracker:toggle-compare", handleToggleCompare);
-    return () => {
-      window.removeEventListener("card-tracker:toggle-compare", handleToggleCompare);
-    };
+    return () => window.removeEventListener("card-tracker:toggle-compare", handleToggleCompare);
   }, [comparison]);
 
-  const debouncedQuery = useDebounce(query, 300);
+  const debouncedQuery = useDebounce(filters.query, 300);
+  const { issuer, type, hideInsufficient, benefitCategories, categoryMatch, maxAnnualFee, performance } = filters;
+  const filtered = useMemo(
+    () =>
+      searchCatalogIndexed({
+        query: debouncedQuery,
+        issuer: issuer || undefined,
+        type: type || undefined,
+        hideInsufficient,
+        benefitCategories,
+        benefitCategoryMatch: categoryMatch,
+        maxAnnualFee,
+        performance,
+      }),
+    [debouncedQuery, issuer, type, hideInsufficient, benefitCategories, categoryMatch, maxAnnualFee, performance],
+  );
+  const sorted = useMemo(() => sortCatalog(filtered, filters.sort), [filtered, filters.sort]);
 
-  const filtered = useMemo(() => {
-    return searchCatalogIndexed({
-      query: debouncedQuery,
-      issuer: issuer || undefined,
-      type: type || undefined,
-      hideInsufficient,
-      benefitCategories,
-      benefitCategoryMatch: categoryMatch,
-      maxAnnualFee,
-      performance,
-    });
-  }, [debouncedQuery, issuer, type, hideInsufficient, benefitCategories, categoryMatch, maxAnnualFee, performance]);
-
-  const sorted = useMemo(() => {
-    if (sortOption === "default") return filtered;
-    const items = [...filtered];
-    switch (sortOption) {
-      case "popular":
-        return items.sort((a, b) => {
-          const scoreA =
-            (a.benefitSummary ? 10 : 0) +
-            (a.annualFee !== undefined ? 5 : 0) +
-            (a.imageUrl ? 5 : 0);
-          const scoreB =
-            (b.benefitSummary ? 10 : 0) +
-            (b.annualFee !== undefined ? 5 : 0) +
-            (b.imageUrl ? 5 : 0);
-          if (scoreA !== scoreB) return scoreB - scoreA;
-          return a.sourceId - b.sourceId;
-        });
-      case "benefit-desc":
-        return items.sort((a, b) => {
-          const countA = a.benefitSummary ? a.benefitSummary.split(/[,+]/).length : 0;
-          const countB = b.benefitSummary ? b.benefitSummary.split(/[,+]/).length : 0;
-          if (countA !== countB) return countB - countA;
-          return (b.benefitSummary?.length ?? 0) - (a.benefitSummary?.length ?? 0);
-        });
-      case "fee-asc":
-        return items.sort((a, b) => {
-          const feeA = a.annualFee ?? Number.MAX_SAFE_INTEGER;
-          const feeB = b.annualFee ?? Number.MAX_SAFE_INTEGER;
-          if (feeA !== feeB) return feeA - feeB;
-          return a.sourceId - b.sourceId;
-        });
-      case "fee-desc":
-        return items.sort((a, b) => {
-          const feeA = a.annualFee ?? -1;
-          const feeB = b.annualFee ?? -1;
-          if (feeA !== feeB) return feeB - feeA;
-          return a.sourceId - b.sourceId;
-        });
-      case "name-asc":
-        return items.sort((a, b) => a.name.localeCompare(b.name, "ko"));
-      case "newest":
-        return items.sort((a, b) => b.sourceId - a.sourceId);
-      default:
-        return items;
-    }
-  }, [filtered, sortOption]);
-
+  const { visibleCount, hasMore, showMore, reset: resetPaging, sentinelRef } = useIncrementalList(sorted.length, PAGE_SIZE);
   const visible = sorted.slice(0, visibleCount);
-  const hasMore = visibleCount < sorted.length;
 
-  const resetPaging = () => setVisibleCount(PAGE_SIZE);
-
-  useEffect(() => {
-    if (!hasMore || typeof IntersectionObserver === "undefined") return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setVisibleCount((v) => Math.min(v + PAGE_SIZE, sorted.length));
-        }
-      },
-      { rootMargin: "300px" },
-    );
-
-    const currentSentinel = sentinelRef.current;
-    if (currentSentinel) {
-      observer.observe(currentSentinel);
-    }
-
-    return () => {
-      observer.disconnect();
-    };
-  }, [hasMore, sorted.length]);
-
-  const advancedActiveCount =
-    benefitCategories.length + (maxAnnualFee !== undefined ? 1 : 0) + (performance !== undefined ? 1 : 0);
-  const hasActiveFilter = Boolean(query || issuer || type || hideInsufficient || advancedActiveCount > 0);
-  const resetFilters = () => {
-    setQuery("");
-    setIssuer("");
-    setType("");
-    setHideInsufficient(false);
-    setBenefitCategories([]);
-    setCategoryMatch("any");
-    setMaxAnnualFee(undefined);
-    setPerformance(undefined);
+  /** 조건이 바뀌면 목록을 처음 묶음부터 다시 보여 줍니다. */
+  const updateFilters = (patch: Partial<GalleryFilters>) => {
+    setFilters((prev) => ({ ...prev, ...patch }));
     resetPaging();
   };
+  // 정렬은 초기화하지 않습니다.
+  const resetFilters = () => updateFilters({ ...INITIAL_GALLERY_FILTERS, sort: filters.sort });
 
-  const toggleBenefitCategory = (categoryId: CategoryId) => {
-    setBenefitCategories((prev) =>
-      prev.includes(categoryId) ? prev.filter((c) => c !== categoryId) : [...prev, categoryId],
-    );
-    resetPaging();
-  };
-
-  const feeLabel = (value: number) => ANNUAL_FEE_CAP_OPTIONS.find((o) => o.value === value)?.label ?? "";
-  const performanceLabel = (value: PerformanceFilter) =>
-    PERFORMANCE_OPTIONS.find((o) => o.value === value)?.label ?? "";
-
-  /** 적용 중인 고급 필터 칩 (개별 해제용) */
-  const activeChips: { key: string; label: string; onRemove: () => void }[] = [
-    ...benefitCategories.map((categoryId) => ({
-      key: `cat-${categoryId}`,
-      label: getCategoryLabel(categories, categoryId),
-      onRemove: () => toggleBenefitCategory(categoryId),
-    })),
-    ...(maxAnnualFee !== undefined
-      ? [{ key: "fee", label: `연회비 ${feeLabel(maxAnnualFee)}`, onRemove: () => { setMaxAnnualFee(undefined); resetPaging(); } }]
-      : []),
-    ...(performance !== undefined
-      ? [{ key: "perf", label: `전월실적 ${performanceLabel(performance)}`, onRemove: () => { setPerformance(undefined); resetPaging(); } }]
-      : []),
-  ];
-
-  const optionChip = (selected: boolean, disabled = false) =>
-    `inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${
-      disabled
-        ? "cursor-not-allowed border-line text-ink-subtle opacity-50"
-        : selected
-          ? "cursor-pointer border-accent bg-accent-soft text-accent-ink"
-          : "cursor-pointer border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
-    }`;
-
-  const selectClass =
-    "h-10 shrink-0 rounded-lg border border-line bg-surface pl-3 pr-8 text-sm text-ink outline-none transition-colors hover:border-line-strong focus:border-accent";
+  const advancedActiveCount = countAdvancedFilters(filters);
+  const hasActiveFilter = Boolean(filters.query || issuer || type || hideInsufficient || advancedActiveCount > 0);
 
   return (
     <section className="flex flex-col gap-4">
@@ -228,26 +88,19 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
           />
           <input
             id="catalog-search-input"
-            ref={searchInputRef}
             data-testid="catalog-search-input"
             aria-keyshortcuts="/"
             type="text"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              resetPaging();
-            }}
+            value={filters.query}
+            onChange={(e) => updateFilters({ query: e.target.value })}
             placeholder="카드 이름 또는 카드사로 검색"
             className="h-12 w-full rounded-xl border border-line bg-surface pl-11 pr-11 text-[15px] text-ink outline-none transition-colors placeholder:text-ink-subtle hover:border-line-strong focus:border-accent"
           />
-          {query && (
+          {filters.query && (
             <button
               type="button"
               aria-label="검색어 초기화"
-              onClick={() => {
-                setQuery("");
-                resetPaging();
-              }}
+              onClick={() => updateFilters({ query: "" })}
               className="absolute right-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-subtle hover:bg-sunken hover:text-ink"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -259,11 +112,8 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
           <select
             aria-label="카드사"
             value={issuer}
-            onChange={(e) => {
-              setIssuer(e.target.value);
-              resetPaging();
-            }}
-            className={selectClass}
+            onChange={(e) => updateFilters({ issuer: e.target.value })}
+            className={SELECT_CLASS}
           >
             <option value="">전체 카드사</option>
             {catalogIssuers.map((i) => (
@@ -276,11 +126,8 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
           <select
             aria-label="카드 종류"
             value={type}
-            onChange={(e) => {
-              setType(e.target.value);
-              resetPaging();
-            }}
-            className={selectClass}
+            onChange={(e) => updateFilters({ type: e.target.value })}
+            className={SELECT_CLASS}
           >
             <option value="">전체 종류</option>
             {catalogTypes.map((t) => (
@@ -292,28 +139,20 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
 
           <select
             aria-label="정렬 기준"
-            value={sortOption}
-            onChange={(e) => {
-              setSortOption(e.target.value as CatalogSortOption);
-              resetPaging();
-            }}
-            className={selectClass}
+            value={filters.sort}
+            onChange={(e) => updateFilters({ sort: e.target.value as CatalogSortOption })}
+            className={SELECT_CLASS}
           >
-            <option value="default">기본순</option>
-            <option value="popular">인기순</option>
-            <option value="benefit-desc">혜택 많은 순</option>
-            <option value="fee-asc">연회비 낮은순</option>
-            <option value="fee-desc">연회비 높은순</option>
-            <option value="name-asc">카드명 가나다순</option>
-            <option value="newest">최신 등록순</option>
+            {CATALOG_SORT_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
 
           <button
             type="button"
-            onClick={() => {
-              setHideInsufficient((v) => !v);
-              resetPaging();
-            }}
+            onClick={() => updateFilters({ hideInsufficient: !hideInsufficient })}
             aria-pressed={hideInsufficient}
             className={`flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors ${
               hideInsufficient
@@ -350,151 +189,9 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
           </button>
         </div>
 
-        {showAdvanced && (
-          <div
-            id="catalog-advanced-filters"
-            data-testid="catalog-advanced-filters"
-            className="flex flex-col gap-5 rounded-xl border border-line bg-surface p-4 sm:p-5"
-          >
-            <fieldset className="flex flex-col gap-2.5">
-              <legend className="mb-2.5 text-sm font-semibold text-ink">혜택 카테고리</legend>
-              <div className="flex flex-wrap items-center gap-2 text-[13px]">
-                <span className="text-ink-subtle">여러 개 선택 시</span>
-                <div className="flex gap-0.5 rounded-lg bg-sunken p-0.5">
-                  {(["any", "all"] as const).map((mode) => (
-                    <label
-                      key={mode}
-                      className={`flex h-7 cursor-pointer items-center rounded-md px-2.5 font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent ${
-                        categoryMatch === mode ? "bg-surface text-ink shadow-[0_1px_2px_rgb(0_0_0/0.08)]" : "text-ink-subtle hover:text-ink"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="catalog-category-match"
-                        className="sr-only"
-                        checked={categoryMatch === mode}
-                        onChange={() => {
-                          setCategoryMatch(mode);
-                          resetPaging();
-                        }}
-                      />
-                      {mode === "any" ? "하나라도 포함" : "모두 포함"}
-                    </label>
-                  ))}
-                </div>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {categories.map((category) => {
-                  const count = advancedCounts.benefitCategories[category.id] ?? 0;
-                  const selected = benefitCategories.includes(category.id);
-                  return (
-                    <label key={category.id} className={optionChip(selected, count === 0)}>
-                      <input
-                        type="checkbox"
-                        className="sr-only"
-                        checked={selected}
-                        disabled={count === 0}
-                        onChange={() => toggleBenefitCategory(category.id)}
-                      />
-                      {selected && <Check className="h-3.5 w-3.5" aria-hidden="true" strokeWidth={2.5} />}
-                      {category.label}
-                      <span className="num text-[12px] text-ink-subtle">{count.toLocaleString()}</span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
+        {showAdvanced && <AdvancedFilterPanel filters={filters} counts={advancedCounts} onChange={updateFilters} />}
 
-            <fieldset className="flex flex-col gap-2.5">
-              <legend className="mb-2.5 text-sm font-semibold text-ink">연회비 상한</legend>
-              <div className="flex flex-wrap gap-1.5">
-                {ANNUAL_FEE_CAP_OPTIONS.map((option) => {
-                  const selected = maxAnnualFee === option.value;
-                  return (
-                    <label key={option.value} className={optionChip(selected)}>
-                      <input
-                        type="radio"
-                        name="catalog-annual-fee-cap"
-                        className="sr-only"
-                        checked={selected}
-                        onChange={() => {
-                          setMaxAnnualFee(option.value);
-                          resetPaging();
-                        }}
-                        onClick={() => {
-                          // 선택된 항목을 다시 누르면 해제
-                          if (selected) {
-                            setMaxAnnualFee(undefined);
-                            resetPaging();
-                          }
-                        }}
-                      />
-                      {option.label}
-                      <span className="num text-[12px] text-ink-subtle">
-                        {(advancedCounts.annualFee[option.value] ?? 0).toLocaleString()}
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
-            <fieldset className="flex flex-col gap-2.5">
-              <legend className="mb-2.5 text-sm font-semibold text-ink">전월실적 조건</legend>
-              <div className="flex flex-wrap gap-1.5">
-                {PERFORMANCE_OPTIONS.map((option) => {
-                  const count = advancedCounts.performance[String(option.value)] ?? 0;
-                  const selected = performance === option.value;
-                  return (
-                    <label key={String(option.value)} className={optionChip(selected, count === 0)}>
-                      <input
-                        type="radio"
-                        name="catalog-performance"
-                        className="sr-only"
-                        checked={selected}
-                        disabled={count === 0}
-                        onChange={() => {
-                          setPerformance(option.value);
-                          resetPaging();
-                        }}
-                        onClick={() => {
-                          if (selected) {
-                            setPerformance(undefined);
-                            resetPaging();
-                          }
-                        }}
-                      />
-                      {option.label}
-                      <span className="num text-[12px] text-ink-subtle">{count.toLocaleString()}</span>
-                    </label>
-                  );
-                })}
-              </div>
-              <p className="text-[13px] text-ink-subtle">
-                전월실적 기준이 확인된 카드만 걸러집니다. 수집된 기준이 없어 대부분은 혜택 요약에 &quot;실적 조건 없이&quot;가
-                명시된 카드입니다.
-              </p>
-            </fieldset>
-          </div>
-        )}
-
-        {activeChips.length > 0 && (
-          <ul aria-label="적용 중인 고급 필터" className="flex flex-wrap gap-1.5">
-            {activeChips.map((chip) => (
-              <li key={chip.key}>
-                <button
-                  type="button"
-                  onClick={chip.onRemove}
-                  aria-label={`${chip.label} 필터 해제`}
-                  className="inline-flex h-8 items-center gap-1 rounded-full bg-sunken pr-2 pl-3 text-[13px] font-medium text-ink transition-colors hover:bg-line"
-                >
-                  {chip.label}
-                  <X className="h-3.5 w-3.5 text-ink-subtle" aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <ActiveFilterChips filters={filters} onChange={updateFilters} />
       </div>
 
       <div className="flex items-baseline justify-between gap-3">
@@ -547,7 +244,7 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
               <div ref={sentinelRef} className="h-4 w-full" aria-hidden="true" />
               <button
                 type="button"
-                onClick={() => setVisibleCount((v) => Math.min(v + PAGE_SIZE, filtered.length))}
+                onClick={showMore}
                 className="mx-auto rounded-lg border border-line-strong bg-surface px-6 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-sunken"
               >
                 더 보기 (<span className="num">{(filtered.length - visibleCount).toLocaleString()}</span>개 남음)
