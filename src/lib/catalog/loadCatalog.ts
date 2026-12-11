@@ -48,11 +48,16 @@ export function formatPerformanceStandard(entry: Pick<CatalogEntry, "performance
   return entry.performanceStandard?.trim() || UNVERIFIED_PERFORMANCE_LABEL;
 }
 
-/** 혜택 요약 문자열을 쉼표 기준 항목 배열로 나눕니다. */
+/**
+ * 혜택 항목을 나누는 쉼표. "1,500원당"처럼 숫자 사이의 천 단위 구분 쉼표(숫자 뒤 + 정확히 세 자리 숫자)는 제외합니다.
+ */
+const BENEFIT_ITEM_COMMA = /(?<!\d),\s*|,(?!\d{3}(?!\d))\s*/;
+
+/** 혜택 요약 문자열을 쉼표 기준 항목 배열로 나눕니다. 천 단위 구분 쉼표에서는 나누지 않습니다. */
 export function splitBenefitSummary(summary?: string): string[] {
   if (!summary) return [];
   return summary
-    .split(/,\s*/)
+    .split(BENEFIT_ITEM_COMMA)
     .map((b) => b.trim())
     .filter(Boolean);
 }

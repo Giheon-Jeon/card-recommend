@@ -1,4 +1,5 @@
 import type { CatalogEntry } from "@/types/catalog";
+import { splitBenefitSummary } from "@/lib/catalog/loadCatalog";
 
 export type CatalogSortOption = "default" | "popular" | "benefit-desc" | "fee-asc" | "fee-desc" | "name-asc" | "newest";
 
@@ -16,7 +17,9 @@ export const CATALOG_SORT_OPTIONS: { value: CatalogSortOption; label: string }[]
 const completenessScore = (entry: CatalogEntry) =>
   (entry.benefitSummary ? 10 : 0) + (entry.annualFee !== undefined ? 5 : 0) + (entry.imageUrl ? 5 : 0);
 
-const benefitCount = (entry: CatalogEntry) => (entry.benefitSummary ? entry.benefitSummary.split(/[,+]/).length : 0);
+/** 혜택 항목 수 ("A, B+C" → 3). 천 단위 구분 쉼표("1,500원")는 항목 구분으로 세지 않습니다. */
+const benefitCount = (entry: CatalogEntry) =>
+  splitBenefitSummary(entry.benefitSummary).flatMap((item) => item.split("+")).length;
 
 const COMPARATORS: Record<Exclude<CatalogSortOption, "default">, (a: CatalogEntry, b: CatalogEntry) => number> = {
   popular: (a, b) => completenessScore(b) - completenessScore(a) || a.sourceId - b.sourceId,
