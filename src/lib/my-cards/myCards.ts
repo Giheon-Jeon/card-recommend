@@ -506,3 +506,6 @@ export function useMyCards() {
     clear,
   };
 }
+
+/** useMyCards가 돌려주는 내 카드 상태와 조작 함수 묶음 */
+export type MyCards = ReturnType<typeof useMyCards>;
