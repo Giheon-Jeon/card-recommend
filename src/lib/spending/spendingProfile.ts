@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { Category, SpendingProfile } from "@/types/card";
 import type { ParsedSpendingItem } from "@/lib/importer/importerParser";
 import { buildProfileFromPreset, type SpendingPreset } from "@/lib/spending/spendingPresets";
+import { isPlainObject, readJson, writeJson } from "@/lib/storage";
 
 export const SPENDING_STORAGE_KEY = "card-recommend:spending-profile";
 
@@ -19,50 +20,33 @@ export function getSliderMax(value: number): number {
   return 1000000;
 }
 
+/**
+ * 저장소 등 외부에서 읽은 값을 지출 프로필로 정리합니다.
+ * 알 수 없는 카테고리와 음수·숫자가 아닌 값은 버리고, 금액은 원 단위 정수로 내립니다.
+ * 객체가 아니면 null을 반환합니다.
+ */
+export function sanitizeSpending(value: unknown, categories: Category[]): SpendingProfile | null {
+  if (!isPlainObject(value)) return null;
+  const result = getInitialSpending(categories);
+  for (const category of categories) {
+    const amount = value[category.id];
+    if (typeof amount === "number" && Number.isFinite(amount) && amount >= 0) {
+      result[category.id] = Math.floor(amount);
+    }
+  }
+  return result;
+}
+
 export function readStoredSpending(categories: Category[]): SpendingProfile {
-  const initial = getInitialSpending(categories);
-  if (typeof window === "undefined" || !window.localStorage) {
-    return initial;
-  }
-
-  try {
-    const raw = localStorage.getItem(SPENDING_STORAGE_KEY);
-    if (!raw) return initial;
-
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      return initial;
-    }
-
-    const merged = { ...initial };
-    for (const category of categories) {
-      const val = parsed[category.id];
-      if (typeof val === "number" && !Number.isNaN(val) && val >= 0) {
-        merged[category.id] = Math.floor(val);
-      }
-    }
-    return merged;
-  } catch {
-    return initial;
-  }
+  return sanitizeSpending(readJson(SPENDING_STORAGE_KEY), categories) ?? getInitialSpending(categories);
 }
 
 export function writeStoredSpending(spending: SpendingProfile): void {
-  if (typeof window === "undefined" || !window.localStorage) return;
-  try {
-    localStorage.setItem(SPENDING_STORAGE_KEY, JSON.stringify(spending));
-  } catch {
-    // QuotaExceededError or private browsing mode fallback
-  }
+  writeJson(SPENDING_STORAGE_KEY, spending);
 }
 
 export function clearStoredSpending(): void {
-  if (typeof window === "undefined" || !window.localStorage) return;
-  try {
-    localStorage.removeItem(SPENDING_STORAGE_KEY);
-  } catch {
-    // ignore storage remove errors
-  }
+  writeJson(SPENDING_STORAGE_KEY, null);
 }
 
 /**

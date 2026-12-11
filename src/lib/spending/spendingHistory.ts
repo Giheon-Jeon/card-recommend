@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { SpendingProfile } from "@/types/card";
 import type { CardEvaluation } from "@/types/recommendation";
+import { readJson, writeJson } from "@/lib/storage";
 
 /**
  * [Issue #143] 월별(YYYY-MM) 지출·예상 혜택 스냅샷 기록.
@@ -169,21 +170,12 @@ export function compareWithPreviousMonth(history: MonthlySnapshot[], month: stri
 }
 
 export function readStoredHistory(categoryIds: readonly string[]): MonthlySnapshot[] {
-  try {
-    const raw = localStorage.getItem(SPENDING_HISTORY_STORAGE_KEY);
-    return raw ? sanitizeHistory(JSON.parse(raw), categoryIds) : [];
-  } catch {
-    return [];
-  }
+  const stored = readJson(SPENDING_HISTORY_STORAGE_KEY);
+  return stored === undefined ? [] : sanitizeHistory(stored, categoryIds);
 }
 
 function writeStoredHistory(history: MonthlySnapshot[]): void {
-  try {
-    if (history.length === 0) localStorage.removeItem(SPENDING_HISTORY_STORAGE_KEY);
-    else localStorage.setItem(SPENDING_HISTORY_STORAGE_KEY, JSON.stringify(history));
-  } catch (error) {
-    console.warn("월별 지출 기록을 저장하지 못했습니다:", error);
-  }
+  writeJson(SPENDING_HISTORY_STORAGE_KEY, history.length > 0 ? history : null);
 }
 
 export function useSpendingHistory(categoryIds: readonly string[]) {

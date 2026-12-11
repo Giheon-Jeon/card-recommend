@@ -163,6 +163,31 @@ describe("SpendingImporter and SimulatorPage ErrorBoundary integration", () => {
         expect(screen.getByText("크기: 2048.0 KB")).toBeInTheDocument();
       });
     });
+
+    it("영수증을 추가해도 이미 올린 영수증의 미리보기 URL은 해제하지 않고, 화면을 떠날 때 한 번에 해제한다", () => {
+      let seq = 0;
+      const createSpy = vi.spyOn(URL, "createObjectURL").mockImplementation(() => `blob:receipt-${++seq}`);
+      const revokeSpy = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+      try {
+        const { unmount } = render(<SpendingImporter categories={mockCategories} onImport={vi.fn()} />);
+        fireEvent.click(screen.getByRole("button", { name: /영수증 이미지/ }));
+        const input = screen.getByLabelText("이미지 파일 선택");
+
+        fireEvent.change(input, { target: { files: [new File(["a"], "first.png", { type: "image/png" })] } });
+        fireEvent.change(input, { target: { files: [new File(["b"], "second.png", { type: "image/png" })] } });
+
+        expect(screen.getByText("파일 준비됨: first.png")).toBeInTheDocument();
+        expect(screen.getByText("파일 준비됨: second.png")).toBeInTheDocument();
+        expect(revokeSpy).not.toHaveBeenCalled();
+
+        unmount();
+        expect(revokeSpy).toHaveBeenCalledWith("blob:receipt-1");
+        expect(revokeSpy).toHaveBeenCalledWith("blob:receipt-2");
+      } finally {
+        createSpy.mockRestore();
+        revokeSpy.mockRestore();
+      }
+    });
   });
 
   describe("파싱 결과 테이블 직접 항목 추가 및 일괄 삭제 연동", () => {

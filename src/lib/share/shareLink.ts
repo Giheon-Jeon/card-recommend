@@ -2,8 +2,10 @@ import type { Category, SpendingProfile } from "@/types/card";
 import {
   getInitialSpending,
   readStoredSpending,
+  sanitizeSpending,
   writeStoredSpending,
 } from "@/lib/spending/spendingProfile";
+import { readJson, writeJson } from "@/lib/storage";
 import { parseShareHash, type ShareState } from "@/lib/share/urlState";
 
 /** 공유 링크로 지출이 바뀌기 직전의 내 지출 프로필 백업 */
@@ -36,14 +38,8 @@ export function consumeShareLink(
   let hasSpendingBackup = false;
   if (parsed.spending) {
     const current = readStoredSpending(categories);
-    if (hasAnySpend(current)) {
-      try {
-        win.localStorage.setItem(SPENDING_BACKUP_KEY, JSON.stringify(current));
-        hasSpendingBackup = true;
-      } catch {
-        // 저장 공간 부족 등: 백업 없이 진행
-      }
-    }
+    // 저장 공간 부족 등으로 백업에 실패해도 공유 지출은 그대로 적용합니다.
+    if (hasAnySpend(current)) hasSpendingBackup = writeJson(SPENDING_BACKUP_KEY, current);
     writeStoredSpending({ ...getInitialSpending(categories), ...parsed.spending });
   }
 
@@ -58,21 +54,7 @@ export function consumeShareLink(
 
 /** 백업해 둔 내 지출을 꺼내고 백업은 삭제합니다. */
 export function takeSpendingBackup(categories: Category[]): SpendingProfile | null {
-  try {
-    const raw = localStorage.getItem(SPENDING_BACKUP_KEY);
-    localStorage.removeItem(SPENDING_BACKUP_KEY);
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const result = getInitialSpending(categories);
-    for (const category of categories) {
-      const value = (parsed as Record<string, unknown>)[category.id];
-      if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
-        result[category.id] = Math.floor(value);
-      }
-    }
-    return result;
-  } catch {
-    return null;
-  }
+  const backup = readJson(SPENDING_BACKUP_KEY);
+  writeJson(SPENDING_BACKUP_KEY, null);
+  return sanitizeSpending(backup, categories);
 }

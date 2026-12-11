@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Benefit, BenefitType, Card, CardType, PerformanceTier } from "@/types/card";
+import { readJson, writeJson } from "@/lib/storage";
 
 /**
  * [Issue #142] 카탈로그에 없는 카드나 전월실적 구간을 정확히 아는 카드를
@@ -187,23 +188,12 @@ export function sanitizeCustomCards(raw: unknown, categoryIds: readonly string[]
 }
 
 export function readStoredCustomCards(categoryIds: readonly string[]): CustomCard[] {
-  try {
-    const raw = localStorage.getItem(CUSTOM_CARDS_STORAGE_KEY);
-    return raw ? sanitizeCustomCards(JSON.parse(raw), categoryIds) : [];
-  } catch {
-    return [];
-  }
+  const stored = readJson(CUSTOM_CARDS_STORAGE_KEY);
+  return stored === undefined ? [] : sanitizeCustomCards(stored, categoryIds);
 }
 
 function writeStoredCustomCards(cards: CustomCard[]): boolean {
-  try {
-    if (cards.length === 0) localStorage.removeItem(CUSTOM_CARDS_STORAGE_KEY);
-    else localStorage.setItem(CUSTOM_CARDS_STORAGE_KEY, JSON.stringify(cards));
-    return true;
-  } catch (error) {
-    console.warn("커스텀 카드를 저장하지 못했습니다:", error);
-    return false;
-  }
+  return writeJson(CUSTOM_CARDS_STORAGE_KEY, cards.length > 0 ? cards : null);
 }
 
 export type CustomCardMutation = { ok: true; card: CustomCard } | { ok: false; errors: string[] };

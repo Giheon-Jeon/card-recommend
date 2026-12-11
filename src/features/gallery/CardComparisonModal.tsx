@@ -3,12 +3,11 @@ import { Link2, Printer } from "lucide-react";
 import { buildComparisonShareUrl, copyTextToClipboard } from "@/lib/share/recommendationShare";
 import { useToast } from "@/contexts/useToast";
 import type { CatalogEntry } from "@/types/catalog";
-import { formatWon, formatRate } from "@/lib/format";
+import { BENEFIT_TYPE_LABELS, formatWon, formatRate } from "@/lib/format";
 import { categories, formatPerformanceStandard } from "@/lib/catalog/loadCatalog";
-import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
-import type { Benefit } from "@/types/card";
-import { analyzeBreakEven, estimateMonthlyBenefitFromCard } from "@/lib/benefits/benefitCalculator";
+import type { BreakEvenAnalysis } from "@/lib/benefits/benefitCalculator";
+import { analyzeComparison } from "@/features/gallery/comparisonAnalysis";
 
 interface CardComparisonModalProps {
   isOpen: boolean;
@@ -41,6 +40,19 @@ function CardImageCell({ card }: { card: CatalogEntry }) {
   );
 }
 
+function printComparison() {
+  if (typeof window.print === "function") window.print();
+}
+
+/** 연회비 회수 시점 배지 색: 즉시 회수 > 1개월 안 > 회수 가능 > 회수 불가 */
+function breakEvenTone(bep: BreakEvenAnalysis): string {
+  if (bep.isImmediate) return "bg-emerald-100 text-gain dark:bg-emerald-950/80";
+  if (bep.breakEvenMonths !== null && bep.breakEvenMonths < 1) return "bg-accent-soft text-accent-ink";
+  if (bep.isRecoverable) return "bg-sky-100 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300";
+  return "bg-rose-100 text-cost dark:bg-rose-950/80";
+}
+
+/** 관심 카드(최대 3장)의 스펙·순혜택·카테고리별 혜택률을 나란히 비교하는 표. 인쇄/PDF 서식을 함께 가집니다. */
 export function CardComparisonModal({
   isOpen,
   cards,
@@ -60,46 +72,10 @@ export function CardComparisonModal({
 
   useModalBehavior(dialogRef, isOpen, onClose);
 
-  // 각 카드의 파싱된 혜택 매핑 및 손익분기점(BEP) 분석
-  const parsedCards = useMemo(() => {
-    return cards.map((card) => {
-      const parsed = catalogEntryToCard(card);
-      const benefits = parsed.tiers[0]?.benefits ?? [];
-      const benefitMap = new Map<string, Benefit>();
-      for (const b of benefits) {
-        benefitMap.set(b.category, b);
-      }
-      const monthlyBenefit = estimateMonthlyBenefitFromCard(parsed);
-      const bep = analyzeBreakEven(monthlyBenefit, card.annualFee || 0);
-      return { card, parsed, benefitMap, bep };
-    });
-  }, [cards]);
-
-  // 비교 카드들 중 최고 연간 순혜택 산출
-  const maxNetBenefit = useMemo(() => {
-    if (parsedCards.length === 0) return 0;
-    return Math.max(...parsedCards.map((p) => p.bep.annualNetBenefit));
-  }, [parsedCards]);
-
-  // 비교 카드들 중 최단 회수 기간(개월) 산출
-  const bestBreakEvenMonths = useMemo(() => {
-    const validMonths = parsedCards
-      .map((p) => p.bep.breakEvenMonths)
-      .filter((m): m is number => m !== null);
-    return validMonths.length > 0 ? Math.min(...validMonths) : null;
-  }, [parsedCards]);
-
-  // 카테고리별 최고 혜택률 계산
-  const getCategoryBestRate = (catId: string): number => {
-    let max = 0;
-    for (const p of parsedCards) {
-      const b = p.benefitMap.get(catId);
-      if (b && b.rate > max) {
-        max = b.rate;
-      }
-    }
-    return max;
-  };
+  const { cards: parsedCards, maxNetBenefit, bestBreakEvenMonths, bestRateOf } = useMemo(
+    () => analyzeComparison(cards),
+    [cards],
+  );
 
   if (!isOpen || cards.length === 0) return null;
 
@@ -161,11 +137,7 @@ export function CardComparisonModal({
             </button>
             <button
               type="button"
-              onClick={() => {
-                if (typeof window !== "undefined" && typeof window.print === "function") {
-                  window.print();
-                }
-              }}
+              onClick={printComparison}
               aria-label="카드 비교표 인쇄 및 PDF 저장"
               data-testid="print-comparison-btn"
               className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink-muted shadow-2xs transition hover:bg-slate-50 dark:hover:bg-slate-700/80 cursor-pointer"
@@ -343,15 +315,7 @@ export function CardComparisonModal({
                       <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span
-                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold ${
-                              bep.isImmediate
-                                ? "bg-emerald-100 text-gain dark:bg-emerald-950/80"
-                                : bep.breakEvenMonths !== null && bep.breakEvenMonths < 1
-                                ? "bg-accent-soft text-accent-ink"
-                                : bep.isRecoverable
-                                ? "bg-sky-100 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300"
-                                : "bg-rose-100 text-cost dark:bg-rose-950/80"
-                            }`}
+                            className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-bold ${breakEvenTone(bep)}`}
                           >
                             {bep.breakEvenText}
                           </span>
@@ -382,7 +346,7 @@ export function CardComparisonModal({
               </tr>
 
               {categories.map((cat) => {
-                const bestRate = getCategoryBestRate(cat.id);
+                const bestRate = bestRateOf(cat.id);
                 return (
                   <tr key={cat.id} className="hover:bg-sunken/50">
                     <th scope="row" className="py-3.5 pr-4 text-left font-semibold text-ink-muted">
@@ -398,7 +362,7 @@ export function CardComparisonModal({
                               <div className="flex items-center gap-1.5">
                                 <span className="font-bold text-ink">
                                   {formatRate(benefit.rate)}{" "}
-                                  {benefit.type === "point" ? "적립" : benefit.type === "cashback" ? "캐시백" : "할인"}
+                                  {BENEFIT_TYPE_LABELS[benefit.type]}
                                 </span>
                                 {isBest && (
                                   <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 text-[10px] font-bold text-gain">
@@ -512,11 +476,7 @@ export function CardComparisonModal({
         <div className="no-print flex justify-between items-center border-t border-line/80 bg-sunken px-6 py-3.5">
           <button
             type="button"
-            onClick={() => {
-              if (typeof window !== "undefined" && typeof window.print === "function") {
-                window.print();
-              }
-            }}
+            onClick={printComparison}
             aria-label="카드 비교표 인쇄 및 PDF 저장"
             data-testid="print-comparison-footer-btn"
             className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-4 py-2 text-xs font-semibold text-ink-muted shadow-xs transition hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"

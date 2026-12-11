@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { CatalogEntry } from "@/types/catalog";
-import { formatWon, formatRate } from "@/lib/format";
+import { BENEFIT_TYPE_LABELS, formatWon, formatRate } from "@/lib/format";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
 import { categories, getCategoryLabel, formatPerformanceStandard } from "@/lib/catalog/loadCatalog";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
@@ -275,7 +275,7 @@ export function CardDetailModal({
                         </td>
                         <td className="px-3 py-2">
                           <span className="inline-flex rounded bg-sunken px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
-                            {b.type === "discount" ? "할인" : b.type === "point" ? "적립" : "캐시백"}
+                            {BENEFIT_TYPE_LABELS[b.type]}
                           </span>
                         </td>
                         <td className="px-3 py-2 font-semibold text-accent-ink">
