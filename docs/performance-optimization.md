@@ -16,7 +16,7 @@
 ## 2. 세부 작업 내용
 
 ### 1) 검색 입력 디바운스 적용 (`useDebounce`)
-- **위치**: [`src/hooks/useDebounce.ts`](file:///e:/Documents/card-recommend/card-recommend/src/hooks/useDebounce.ts), [`src/components/catalog/CatalogGallery.tsx`](file:///e:/Documents/card-recommend/card-recommend/src/components/catalog/CatalogGallery.tsx)
+- **위치**: [`src/hooks/useDebounce.ts`](../src/hooks/useDebounce.ts), [`src/features/gallery/CatalogGallery.tsx`](../src/features/gallery/CatalogGallery.tsx)
 - **개선 내용**:
   - `useDebounce(query, 250)` 커스텀 훅을 구현하여 검색어 입력 시 250ms 동안 추가 입력이 없을 때만 카드 필터링(`filtered` 연산)이 수행되도록 변경했습니다.
   - `<input>`의 `value`는 즉각적인 로컬 상태(`query`)와 바인딩하여 타이핑 반응성(0ms 지연)을 온전히 유지했습니다.
@@ -24,7 +24,7 @@
   - `useDebounce` 및 디바운스 필터링 동작에 대한 단위 테스트 4종을 작성하여 검증했습니다.
 
 ### 2) 번들 청크 분할 및 지연 로드 (Code Splitting & Lazy Loading)
-- **위치**: [`vite.config.ts`](file:///e:/Documents/card-recommend/card-recommend/vite.config.ts), [`src/App.tsx`](file:///e:/Documents/card-recommend/card-recommend/src/App.tsx)
+- **위치**: [`vite.config.ts`](../vite.config.ts), [`src/App.tsx`](../src/App.tsx)
 - **개선 내용**:
   - `vite.config.ts`의 `build.rollupOptions.output.manualChunks` 설정을 통해 모놀리식 단일 번들을 4개의 최적화된 청크로 분리했습니다:
     - `cards-catalog`: 768KB의 대용량 카탈로그 JSON을 독립 청크로 격리하여 브라우저 장기 캐싱 활용
@@ -35,7 +35,7 @@
   - 500 kB 초과 빌드 경고를 완전히 제거했습니다.
 
 ### 3) 목록 렌더링 가상화 검토 및 최적화
-- **위치**: [`src/components/catalog/CatalogCardTile.tsx`](file:///e:/Documents/card-recommend/card-recommend/src/components/catalog/CatalogCardTile.tsx), [`src/components/catalog/CatalogGallery.tsx`](file:///e:/Documents/card-recommend/card-recommend/src/components/catalog/CatalogGallery.tsx)
+- **위치**: [`src/features/gallery/CatalogCardTile.tsx`](../src/features/gallery/CatalogCardTile.tsx), [`src/features/gallery/CatalogGallery.tsx`](../src/features/gallery/CatalogGallery.tsx)
 - **가상화 방안 검토 (`react-window` vs 모던 네이티브 최적화)**:
   - **`react-window` 검토 결과**:
     - React 19 환경에서 피어 의존성 충돌 위험 및 안정성 검토 필요.

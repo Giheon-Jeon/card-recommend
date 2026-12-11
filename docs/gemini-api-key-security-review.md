@@ -4,7 +4,7 @@
 
 본 보고서는 GitHub 이슈 #25(`[BUG] Gemini API 키 평문 localStorage 저장 보안 검토`)에 따라, 현재 웹 애플리케이션 내 Google Gemini API 키 보관 및 처리 방식에 대한 보안 위험도를 재평가하고, 적용된 완화 조치 및 향후 아키텍처 개선 방향을 정리한 문서입니다.
 
-- **대상 컴포넌트**: `src/contexts/GeminiApiKeyContext.tsx`, `src/components/ApiKeySettings.tsx`, `src/components/SpendingImporter.tsx`
+- **대상 컴포넌트**: `src/contexts/GeminiApiKeyContext.tsx`, `src/features/simulator/importer/ApiKeySettings.tsx`, `src/features/simulator/importer/SpendingImporter.tsx`
 - **현상**: 사용자가 입력한 Gemini API 키가 브라우저 스토리지에 평문(Plaintext)으로 저장되어, 동일 오리진(Origin) 내 스크립트 실행 시 키 탈취 위험이 존재함.
 
 ---
