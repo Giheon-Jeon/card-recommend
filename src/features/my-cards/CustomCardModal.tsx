@@ -3,6 +3,7 @@ import { Plus, Trash2, X } from "lucide-react";
 import type { BenefitType, CardType, Category } from "@/types/card";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { CUSTOM_CARD_LIMITS, type CustomCard, type CustomCardMutation } from "@/lib/my-cards/customCards";
+import { BENEFIT_TYPE_LABELS } from "@/lib/format";
 
 interface CustomCardModalProps {
   isOpen: boolean;
@@ -35,12 +36,6 @@ interface CardDraft {
   annualFee: string;
   tiers: TierDraft[];
 }
-
-const BENEFIT_TYPE_LABELS: Record<BenefitType, string> = {
-  discount: "할인",
-  point: "적립",
-  cashback: "캐시백",
-};
 
 let draftKeySeq = 0;
 const nextKey = () => `k${++draftKeySeq}`;

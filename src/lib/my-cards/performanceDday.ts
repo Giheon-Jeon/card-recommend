@@ -2,13 +2,7 @@ import type { Benefit, BenefitType, Card } from "@/types/card";
 import type { CatalogEntry } from "@/types/catalog";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
 import { categories, getCategoryLabel } from "@/lib/catalog/loadCatalog";
-import { formatWon } from "@/lib/format";
-
-export const BENEFIT_TYPE_LABELS: Record<BenefitType, string> = {
-  discount: "할인",
-  point: "적립",
-  cashback: "캐시백",
-};
+import { BENEFIT_TYPE_LABELS, formatWon } from "@/lib/format";
 
 export interface SpendingTip {
   category: string;
