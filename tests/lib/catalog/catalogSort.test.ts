@@ -8,7 +8,6 @@ const card = (sourceId: number, patch: Partial<CatalogEntry> = {}): CatalogEntry
   name: `카드${sourceId}`,
   issuer: "테스트카드",
   category: "신용",
-  fetchedAt: "",
   ...patch,
 });
 

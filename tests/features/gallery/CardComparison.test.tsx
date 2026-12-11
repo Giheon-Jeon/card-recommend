@@ -15,7 +15,6 @@ const mockCard1: CatalogEntry = {
   annualFee: 15000,
   annualFeeText: "국내 15,000원",
   benefitSummary: "대중교통 10% 할인\n편의점 5% 할인",
-  fetchedAt: "2026-09-01",
 };
 
 const mockCard2: CatalogEntry = {
@@ -27,7 +26,6 @@ const mockCard2: CatalogEntry = {
   annualFee: 30000,
   annualFeeText: "국내외 30,000원",
   benefitSummary: "모든 가맹점 1% 적립\n카페 10% 적립",
-  fetchedAt: "2026-09-01",
 };
 
 const mockCard3: CatalogEntry = {
@@ -39,7 +37,6 @@ const mockCard3: CatalogEntry = {
   annualFee: 0,
   annualFeeText: "연회비 없음",
   benefitSummary: "편의점 3% 캐시백",
-  fetchedAt: "2026-09-01",
 };
 
 const mockCard4: CatalogEntry = {
@@ -51,7 +48,6 @@ const mockCard4: CatalogEntry = {
   annualFee: 100000,
   annualFeeText: "100,000원",
   benefitSummary: "공항 라운지 무료",
-  fetchedAt: "2026-09-01",
 };
 
 const wrapper = ({ children }: { children: React.ReactNode }) => (

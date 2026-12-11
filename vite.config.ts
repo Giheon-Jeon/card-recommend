@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
+import { compactCatalog } from './src/lib/catalog/catalogCompaction.ts'
 
 const rootDir = import.meta.dirname
 
@@ -83,9 +84,24 @@ function cardTrackerPwaPlugin(): Plugin {
   }
 }
 
+/**
+ * 카드 카탈로그 JSON을 번들에 넣기 전에 줄입니다(수집 시각 제거, 주소 앞부분 생략).
+ * 개발·테스트·빌드 모두 같은 모양을 받도록 항상 적용하며, 앱은 loadCatalog에서 다시 펼칩니다.
+ */
+function compactCatalogPlugin(): Plugin {
+  return {
+    name: 'card-tracker-compact-catalog',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/[\\/]cards-catalog\.json$/.test(id.split('?')[0])) return null
+      return { code: JSON.stringify(compactCatalog(JSON.parse(code))), map: null }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), cardTrackerPwaPlugin()],
+  plugins: [compactCatalogPlugin(), react(), tailwindcss(), cardTrackerPwaPlugin()],
   resolve: {
     alias: {
       '@': path.resolve(rootDir, './src'),

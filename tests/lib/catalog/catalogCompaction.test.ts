@@ -1,0 +1,58 @@
+import fs from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import type { CatalogEntry } from "@/types/catalog";
+import {
+  CARD_DETAIL_URL_PREFIX,
+  CARD_IMAGE_URL_PREFIX,
+  compactCatalog,
+  compactCatalogEntry,
+  expandCatalogEntry,
+} from "@/lib/catalog/catalogCompaction";
+import { catalogCards } from "@/lib/catalog/loadCatalog";
+
+// import로 불러오면 빌드 플러그인이 이미 줄인 결과가 오므로 원본 파일을 직접 읽습니다.
+const rawCatalog: (CatalogEntry & { fetchedAt?: string })[] = JSON.parse(
+  fs.readFileSync(path.resolve(__dirname, "../../../data/catalog/cards-catalog.json"), "utf-8"),
+);
+
+describe("catalogCompaction", () => {
+  it("실제 카탈로그 전체를 줄였다가 펼치면 수집 시각만 빠지고 원본과 같다", () => {
+    const restored = compactCatalog(rawCatalog).map(expandCatalogEntry);
+    const expected = rawCatalog.map(({ fetchedAt: _fetchedAt, ...entry }) => entry);
+    expect(restored).toEqual(expected);
+  });
+
+  it("규칙대로 만들 수 있는 상세 주소와 CDN 주소 앞부분을 뺀다", () => {
+    const compact = compactCatalogEntry({
+      sourceId: 7,
+      sourceUrl: `${CARD_DETAIL_URL_PREFIX}7`,
+      name: "카드",
+      issuer: "카드사",
+      category: "신용",
+      imageUrl: `${CARD_IMAGE_URL_PREFIX}card/7.png`,
+      fetchedAt: "2026-01-01",
+    });
+    expect(compact).toEqual({ sourceId: 7, name: "카드", issuer: "카드사", category: "신용", imageUrl: "card/7.png" });
+  });
+
+  it("규칙과 다른 상세 주소나 다른 이미지 주소는 그대로 보존한다", () => {
+    const entry: CatalogEntry = {
+      sourceId: 8,
+      sourceUrl: "https://example.com/card/8",
+      name: "카드",
+      issuer: "카드사",
+      category: "신용",
+      imageUrl: "https://images.example.com/8.png",
+    };
+    expect(compactCatalogEntry(entry)).toEqual(entry);
+    expect(expandCatalogEntry(compactCatalogEntry(entry))).toEqual(entry);
+  });
+
+  it("앱이 불러온 카탈로그는 전체 주소로 펼쳐져 있다", () => {
+    const first = catalogCards[0];
+    expect(first.sourceUrl).toBe(`${CARD_DETAIL_URL_PREFIX}${first.sourceId}`);
+    expect(catalogCards.filter((c) => c.imageUrl).every((c) => c.imageUrl!.startsWith("https://"))).toBe(true);
+    expect(catalogCards).toHaveLength(rawCatalog.filter((c) => c.name.trim()).length);
+  });
+});

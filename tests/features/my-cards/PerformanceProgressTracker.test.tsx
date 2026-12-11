@@ -114,7 +114,6 @@ describe("PerformanceProgressTracker", () => {
       category: "신용",
       benefitSummary: "카페/디저트 10% 할인, 편의점 5% 적립",
       performanceStandard: "전월 30만원 이상",
-      fetchedAt: "2026-10-01",
     };
 
     render(
@@ -145,7 +144,6 @@ describe("PerformanceProgressTracker", () => {
       issuer: "신한카드",
       category: "신용",
       benefitSummary: "카페 10% 할인",
-      fetchedAt: "2026-10-01",
     };
 
     render(

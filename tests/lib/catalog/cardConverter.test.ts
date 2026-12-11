@@ -14,7 +14,6 @@ describe("catalogEntryToCard", () => {
       category: "신용",
       annualFee: 10000,
       benefitSummary: "GS25 편의점 10% 할인, 스타벅스 20% 적립",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card = catalogEntryToCard(entry);
@@ -49,7 +48,6 @@ describe("catalogEntryToCard", () => {
       category: "체크",
       annualFee: 0,
       benefitSummary: "S-OIL 60원/L 할인, 모든 가맹점 0.5% 캐시백",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card = catalogEntryToCard(entry);
@@ -74,7 +72,6 @@ describe("catalogEntryToCard", () => {
       name: "정보부족 카드",
       issuer: "테스트카드사",
       category: "신용",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card = catalogEntryToCard(entry);
@@ -96,7 +93,6 @@ describe("catalogEntryToCard", () => {
       issuer: "테스트카드사",
       category: "신용",
       benefitSummary: "이마트 및 GS25 10% 할인",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card = catalogEntryToCard(entry);
@@ -120,7 +116,6 @@ describe("catalogEntryToCard", () => {
       issuer: "테스트카드사",
       category: "신용",
       benefitSummary: "마트,편의점 10% 할인, 스타벅스 20% 적립",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card = catalogEntryToCard(entry);
@@ -148,7 +143,6 @@ describe("catalogEntryToCard", () => {
       issuer: "테스트카드사",
       category: "신용",
       benefitSummary: "S-OIL 리터당 150원 할인",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card = catalogEntryToCard(entry);
@@ -167,7 +161,6 @@ describe("catalogEntryToCard", () => {
       issuer: "테스트카드사",
       category: "신용",
       benefitSummary: "대한항공 1,500원당 1마일 적립",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card1 = catalogEntryToCard(entry1);
@@ -184,7 +177,6 @@ describe("catalogEntryToCard", () => {
       issuer: "테스트카드사",
       category: "신용",
       benefitSummary: "아시아나 1,000원당 2마일 적립",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card2 = catalogEntryToCard(entry2);
@@ -203,7 +195,6 @@ describe("catalogEntryToCard", () => {
       issuer: "테스트카드사",
       category: "신용",
       benefitSummary: "대중교통 200~600원 할인",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card1 = catalogEntryToCard(entry1);
@@ -222,7 +213,6 @@ describe("catalogEntryToCard", () => {
       issuer: "테스트카드사",
       category: "신용",
       benefitSummary: "이동통신요금 5,000원 할인",
-      fetchedAt: new Date().toISOString(),
     };
 
     const card2 = catalogEntryToCard(entry2);

@@ -1,5 +1,6 @@
 import type { CatalogEntry } from "@/types/catalog";
 import catalogJson from "@data/catalog/cards-catalog.json";
+import { expandCatalogEntry, type CompactCatalogEntry } from "@/lib/catalog/catalogCompaction";
 import categoriesJson from "@data/categories.json";
 import type { Category } from "@/types/card";
 
@@ -12,10 +13,11 @@ export const categoryIds: readonly string[] = categories.map((c) => c.id);
 export const getCategoryLabel = (categoryList: Category[], id: string): string =>
   categoryList.find((c) => c.id === id)?.label ?? id;
 
-const raw = catalogJson as CatalogEntry[];
-
+// 빌드 시 줄여서 번들에 넣은 카탈로그(vite.config.ts의 compactCatalogPlugin)를 원래 모양으로 펼칩니다.
 // 이름이 비어있는 항목(사이트맵 오탐 등)은 카드 목록에서 제외합니다.
-export const catalogCards: CatalogEntry[] = raw.filter((entry) => entry.name.trim().length > 0);
+export const catalogCards: CatalogEntry[] = (catalogJson as unknown as CompactCatalogEntry[])
+  .filter((entry) => entry.name.trim().length > 0)
+  .map(expandCatalogEntry);
 
 export const catalogIssuers: string[] = Array.from(
   new Set(catalogCards.map((c) => c.issuer).filter(Boolean)),

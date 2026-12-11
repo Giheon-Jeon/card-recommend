@@ -99,7 +99,6 @@ describe("performanceDday 유틸리티", () => {
       benefitSummary:
         "스타벅스/투썸 10% 할인, 쿠팡/네이버쇼핑 5% 적립, 편의점 3% 할인",
       performanceStandard: "전월 30만원 이상",
-      fetchedAt: "2026-10-01",
     };
 
     it("카탈로그 엔트리에서 가장 할인/적립률이 높은 카테고리(카페 10%)를 팁으로 추출한다", () => {
@@ -257,7 +256,6 @@ describe("performanceDday 유틸리티", () => {
       issuer: "현대카드",
       category: "신용",
       benefitSummary: "쿠팡/네이버쇼핑 7% 적립",
-      fetchedAt: "2026-10-01",
     };
 
     it("부족 실적과 기준 일자가 주어졌을 때 D-Day, 일평균 권장액, 팁을 포함한 종합 객체를 반환한다", () => {

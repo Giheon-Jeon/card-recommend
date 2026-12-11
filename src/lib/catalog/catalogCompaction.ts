@@ -1,0 +1,45 @@
+/**
+ * 카드 카탈로그(data/catalog/cards-catalog.json)를 번들에 넣기 전에 줄이고, 앱에서 다시 펼칩니다.
+ *
+ * 원본에는 화면에서 쓰지 않거나 다른 값으로 만들 수 있는 필드가 많아 번들의 약 30%를 차지합니다.
+ * - fetchedAt: 수집 시각. 화면에서 쓰지 않으므로 뺍니다.
+ * - sourceUrl: 항상 카드고릴라 상세 주소 + sourceId 이므로 sourceId로 다시 만듭니다.
+ * - imageUrl: 모두 같은 CDN 주소로 시작하므로 앞부분을 떼고 경로만 남깁니다.
+ *
+ * 빌드 플러그인(vite.config.ts)이 compactCatalog를, 앱(loadCatalog)이 expandCatalogEntry를 사용합니다.
+ * 이 파일은 vite.config.ts에서도 불러오므로 경로 별칭(@/)을 쓰지 않습니다.
+ */
+import type { CatalogEntry } from "../../types/catalog.ts";
+
+export const CARD_DETAIL_URL_PREFIX = "https://www.card-gorilla.com/card/detail/";
+export const CARD_IMAGE_URL_PREFIX = "https://d1c5n4ri2guedi.cloudfront.net/";
+
+/** 번들에 들어가는 줄인 카드 항목. imageUrl은 CDN 주소를 뗀 경로입니다(다른 주소면 그대로). */
+export type CompactCatalogEntry = Omit<CatalogEntry, "sourceUrl"> & { sourceUrl?: string };
+
+interface RawCatalogEntry extends CatalogEntry {
+  fetchedAt?: string;
+}
+
+export function compactCatalogEntry({ fetchedAt: _fetchedAt, sourceUrl, imageUrl, ...rest }: RawCatalogEntry): CompactCatalogEntry {
+  const compact: CompactCatalogEntry = { ...rest };
+  // 규칙과 다른 상세 주소만 남깁니다.
+  if (sourceUrl !== `${CARD_DETAIL_URL_PREFIX}${rest.sourceId}`) compact.sourceUrl = sourceUrl;
+  if (imageUrl) {
+    compact.imageUrl = imageUrl.startsWith(CARD_IMAGE_URL_PREFIX) ? imageUrl.slice(CARD_IMAGE_URL_PREFIX.length) : imageUrl;
+  }
+  return compact;
+}
+
+export function compactCatalog(entries: RawCatalogEntry[]): CompactCatalogEntry[] {
+  return entries.map(compactCatalogEntry);
+}
+
+export function expandCatalogEntry(entry: CompactCatalogEntry): CatalogEntry {
+  const { imageUrl } = entry;
+  return {
+    ...entry,
+    sourceUrl: entry.sourceUrl ?? `${CARD_DETAIL_URL_PREFIX}${entry.sourceId}`,
+    imageUrl: imageUrl && !/^https?:\/\//.test(imageUrl) ? `${CARD_IMAGE_URL_PREFIX}${imageUrl}` : imageUrl,
+  };
+}

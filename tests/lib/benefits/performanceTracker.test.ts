@@ -47,7 +47,6 @@ describe("performanceTracker", () => {
         issuer: "테스트카드사",
         category: "신용",
         performanceStandard: "전월 50만원 이상",
-        fetchedAt: new Date().toISOString(),
       };
       expect(getCardPerformanceTiers(entry)).toEqual([500000]);
     });
