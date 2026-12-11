@@ -1,18 +1,34 @@
+import { useState } from "react";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import axe from "axe-core";
 import { MyCardsPage } from "@/features/my-cards/MyCardsPage";
 import { ToastProvider } from "@/contexts/ToastContext";
 import * as myCardsModule from "@/lib/my-cards/myCards";
+import { useMyCards, type MyCards } from "@/lib/my-cards/myCards";
+
+/** 실제 useMyCards로 동작하는 페이지 (발급월 등 메타 입력처럼 상태가 바뀌는 흐름 검증용) */
+function MyCardsPageWithStorage({ ids, currentDate }: { ids: number[]; currentDate?: Date }) {
+  const [seeded] = useState(() => {
+    localStorage.setItem("card-recommend:my-cards", JSON.stringify(ids));
+    localStorage.removeItem("card-recommend:my-cards-meta");
+    return true;
+  });
+  const myCards = useMyCards();
+  return seeded ? <MyCardsPage myCards={myCards} currentDate={currentDate} /> : null;
+}
 
 describe("MyCardsPage Component", () => {
-  const mockMyCards = {
+  const mockMyCards: MyCards = {
     ids: [1, 2],
+    items: [{ sourceId: 1 }, { sourceId: 2 }],
+    getCardMeta: () => ({}),
+    updateCardMeta: vi.fn(),
     add: vi.fn(),
     remove: vi.fn(),
     toggle: vi.fn(),
     has: vi.fn((id: number) => id === 1 || id === 2),
-    importIds: vi.fn((_ids: number[], _mode?: "merge" | "overwrite") => 2),
+    importIds: vi.fn(() => 2),
     clear: vi.fn(),
   };
 
@@ -61,7 +77,7 @@ describe("MyCardsPage Component", () => {
     const downloadBtn = screen.getByRole("button", { name: /백업 다운로드/ });
     fireEvent.click(downloadBtn);
 
-    expect(spyDownload).toHaveBeenCalledWith(mockMyCards.ids);
+    expect(spyDownload).toHaveBeenCalledWith(mockMyCards.ids, mockMyCards.items, []);
     expect(screen.getByRole("status")).toHaveTextContent("내 카드 목록 백업 파일이 다운로드되었습니다.");
   });
 
@@ -85,7 +101,7 @@ describe("MyCardsPage Component", () => {
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     await waitFor(() => {
-      expect(mockMyCards.importIds).toHaveBeenCalledWith([10, 20], "merge");
+      expect(mockMyCards.importIds).toHaveBeenCalledWith([10, 20], "merge", undefined);
       const status = screen.getByRole("status");
       expect(status).toHaveTextContent("성공적으로 불러왔습니다");
     });
@@ -206,7 +222,7 @@ describe("MyCardsPage Component", () => {
     fireEvent.change(fileInput, { target: { files: [file] } });
 
     await waitFor(() => {
-      expect(mockMyCards.importIds).toHaveBeenCalledWith([30, 40], "overwrite");
+      expect(mockMyCards.importIds).toHaveBeenCalledWith([30, 40], "overwrite", undefined);
       expect(screen.getByRole("status")).toHaveTextContent("기존 카드를 대체하여 총 2장을 불러왔습니다.");
     });
   });
@@ -278,7 +294,7 @@ describe("MyCardsPage Component", () => {
     // 기준일: 2026-10-29 -> 11월 청구 설정 시 D-3 임박
     render(
       <ToastProvider>
-        <MyCardsPage myCards={mockMyCards} currentDate={new Date(2026, 9, 29)} />
+        <MyCardsPageWithStorage ids={[1, 2]} currentDate={new Date(2026, 9, 29)} />
       </ToastProvider>
     );
 
@@ -302,7 +318,7 @@ describe("MyCardsPage Component", () => {
   it("월 지출액에 따라 갱신/해지 의사결정 보조 위젯이 '유지 권장'과 '해지/교체 검토'로 전환되어야 한다", () => {
     render(
       <ToastProvider>
-        <MyCardsPage myCards={mockMyCards} currentDate={new Date(2026, 9, 29)} />
+        <MyCardsPageWithStorage ids={[1, 2]} currentDate={new Date(2026, 9, 29)} />
       </ToastProvider>
     );
 
@@ -321,7 +337,7 @@ describe("MyCardsPage Component", () => {
   it("인라인 입력 폼과 갱신/해지 위젯이 포함된 상태에서 WCAG 접근성 위반이 없어야 한다", async () => {
     const { container } = render(
       <ToastProvider>
-        <MyCardsPage myCards={mockMyCards} currentDate={new Date(2026, 9, 29)} />
+        <MyCardsPageWithStorage ids={[1, 2]} currentDate={new Date(2026, 9, 29)} />
       </ToastProvider>
     );
 
@@ -333,8 +349,11 @@ describe("MyCardsPage Component", () => {
 });
 
 describe("MyCardsPage - 직접 등록한 카드 (#142)", () => {
-  const emptyMyCards = {
+  const emptyMyCards: MyCards = {
     ids: [],
+    items: [],
+    getCardMeta: () => ({}),
+    updateCardMeta: vi.fn(),
     add: vi.fn(),
     remove: vi.fn(),
     toggle: vi.fn(),
