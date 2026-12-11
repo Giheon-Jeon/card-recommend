@@ -74,34 +74,35 @@
 ```text
 card-recommend/
 ├── 📁 data/
-│   ├── categories.json         # 지출 카테고리 정의 파일
-│   ├── 📁 catalog/             # fetch:catalog로 수집한 전체 카드 원본 데이터 (cards-catalog.json)
-│   └── 📁 cards/                # (선택) 전월실적 구간까지 직접 구조화한 수동 카드 데이터
+│   ├── categories.json            # 지출 카테고리 정의
+│   └── 📁 catalog/                # fetch:catalog로 수집한 전체 카드 데이터 (cards-catalog.json)
 ├── 📁 src/
-│   ├── 📁 contexts/            # 전역 상태 관리 (GeminiApiKeyContext - API Key 로컬 보안 보관)
-│   ├── 📁 hooks/                 # 커스텀 훅 (useDebounce 등)
-│   ├── 📁 types/                # Card, CatalogEntry, SpendingProfile 등 공통 타입 정의
-│   ├── 📁 lib/                   # 혜택 계산기, 추천 엔진, 지출 파서, myCards(JSON 백업/검증), spendingProfile(영구저장/스케일링)
-│   ├── 📁 components/
-│   │   ├── 📁 catalog/           # CatalogGallery(카드 갤러리/다중정렬), MyCardsPage(내 카드/백업 UI), CardDetailModal(카드 상세 모달)
-│   │   ├── SimulatorPage.tsx     # 혜택 시뮬레이터 탭 (내 카드 / 전체 카드 추천, 지출 입력, 결과)
-│   │   ├── SpendingSimulator.tsx # 지출 금액 슬라이더 및 전체 예산 스케일링/초기화 컴포넌트
-│   │   ├── SpendingImporter.tsx  # 외부 지출 내역 가져오기 (데모/텍스트/이미지 영수증 검증 탭)
-│   │   ├── ParsedItemsTable.tsx  # 지출 파싱 결과 검토/수정, 행 직접 추가 및 일괄 삭제 테이블
-│   │   ├── ApiKeySettings.tsx    # Gemini API Key 보안 등록/관리 모달 팝오버
-│   │   ├── ErrorBoundary.tsx     # 전역 런타임 오류 포착 및 안전 복구 폴백 UI
-│   │   └── RecommendationResult.tsx # 추천 결과 카드 및 세부 혜택 계산 내역 표시
-│   └── App.tsx                  # 탭 전환 셸 (카드 갤러리 / 내 카드 / 혜택 시뮬레이터)
-├── 📁 tests/                    # Vitest 단위 테스트 파일 (컴포넌트, 유틸리티, 접근성 검증)
+│   ├── App.tsx                    # 탭 전환 셸 (카드 갤러리 / 내 카드 / 혜택 시뮬레이터)
+│   ├── 📁 features/               # 화면 단위 기능 (화면에서만 쓰는 컴포넌트·훅을 함께 둠)
+│   │   ├── 📁 gallery/            # 카드 갤러리: 검색·고급 필터, 카드 비교
+│   │   ├── 📁 my-cards/           # 내 카드: 실적·연회비 관리, 백업/복원, 카드 직접 등록
+│   │   └── 📁 simulator/          # 혜택 시뮬레이터: 지출 입력, 추천 결과, 포트폴리오, 교체 분석, 월별 기록
+│   │       └── 📁 importer/       # 지출 내역 가져오기 (텍스트·영수증 OCR·CSV/엑셀)
+│   ├── 📁 components/             # 여러 화면이 함께 쓰는 UI (오류 경계, 테마 토글, 카드 상세, charts/)
+│   ├── 📁 contexts/               # 전역 상태 (테마, 토스트, Gemini API Key): Provider + use 훅
+│   ├── 📁 hooks/                  # 범용 훅 (디바운스, 단축키, 모달 동작)
+│   ├── 📁 lib/                    # UI와 분리된 순수 로직
+│   │   ├── 📁 catalog/            # 카탈로그 로드·검색 인덱스, 혜택 요약 → Card 변환
+│   │   ├── 📁 benefits/           # 혜택 계산, 추천·포트폴리오, 교체 손익, 세금 공제
+│   │   ├── 📁 my-cards/           # 내 카드·직접 등록 카드 저장/백업, 실적 D-Day, 연회비
+│   │   ├── 📁 spending/           # 지출 프로필·프리셋·월별 기록
+│   │   ├── 📁 importer/           # 지출 파서 (텍스트/CSV/엑셀/영수증), 가맹점 규칙
+│   │   └── 📁 share/              # 링크·텍스트 공유
+│   └── 📁 types/                  # 공통 타입 (Card, CatalogEntry 등)
+├── 📁 tests/                      # Vitest 테스트 (src와 같은 폴더 구조, app/은 앱 전역 검증)
 └── 📁 scripts/
-    ├── fetchCardCatalog.ts      # 카드고릴라 카탈로그 수집 스크립트
-    └── validateCardData.ts      # data/cards 스키마 유효성 검사 스크립트
+    └── fetchCardCatalog.ts        # 카드고릴라 카탈로그 수집 스크립트
 ```
 
 ### 데이터 흐름
 - 카드 갤러리·내 카드·혜택 시뮬레이터는 모두 `data/catalog/cards-catalog.json`(카탈로그)을 기준으로 동작합니다.
-- `src/lib/cardConverter.ts`가 카탈로그의 자연어 혜택 요약(`benefitSummary`)을 키워드 매칭으로 파싱해, 계산기가 이해하는 카테고리별 할인/적립률(`Card` 타입)로 변환합니다. 카탈로그에는 전월실적 구간 정보가 없어, 모든 카탈로그 카드는 실적 조건 없이(0원부터) 혜택이 적용되는 것으로 근사합니다.
-- 전월실적 구간까지 정확히 반영하고 싶다면 [카드 데이터 직접 입력하기](#-카드-데이터-직접-입력하기)를 참고해 `data/cards/*.json`에 수동으로 작성할 수 있습니다.
+- `src/lib/catalog/cardConverter.ts`가 카탈로그의 자연어 혜택 요약(`benefitSummary`)을 키워드 매칭으로 파싱해, 계산기가 이해하는 카테고리별 할인/적립률(`Card` 타입)로 변환합니다. 카탈로그에는 전월실적 구간 정보가 없어, 모든 카탈로그 카드는 실적 조건 없이(0원부터) 혜택이 적용되는 것으로 근사합니다.
+- 전월실적 구간까지 정확히 반영하고 싶다면 **내 카드 → 카드 직접 등록**에서 구간별 혜택을 입력할 수 있습니다. 등록한 카드는 시뮬레이터 추천에 함께 포함됩니다.
 
 ---
 
@@ -140,7 +141,7 @@ npm run fetch:catalog -- --limit=50   # 개수 제한 (테스트용)
 
 * 사이트맵(`sitemap-cards.xml`)에서 카드 ID 목록을 가져온 뒤, 요청 간 0.3초 간격을 두고 순회합니다.
 * 카드고릴라 이용약관에 크롤링 제한 조항이 있는지 정기적으로 직접 확인하고, 과도한 요청은 피해주세요.
-* 이 스크립트는 전월실적 구간별 상세 혜택(`tiers`)까지는 수집하지 않으므로, 실적 구간을 정확히 반영하려면 아래 방법으로 직접 작성해야 합니다.
+* 이 스크립트는 전월실적 구간별 상세 혜택(`tiers`)까지는 수집하지 않습니다. 실적 구간이 필요한 카드는 앱의 **카드 직접 등록** 기능을 사용하세요.
 
 ---
 

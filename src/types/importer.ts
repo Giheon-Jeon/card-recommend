@@ -11,8 +11,6 @@ export interface ParsedSpendingItem {
 
 export type ImportMode = "merge" | "overwrite";
 
-export type ImporterTabType = "text" | "image" | "csv" | "demo";
-
 export interface ParsedItemsTableProps {
   categories: Category[];
   items: ParsedSpendingItem[];

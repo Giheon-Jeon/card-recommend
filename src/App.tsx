@@ -1,22 +1,22 @@
 import { useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
 import { LayoutGrid, WalletCards, Calculator, Keyboard, type LucideIcon } from "lucide-react";
-import { useMyCards } from "@/lib/myCards";
-import { CatalogGallery } from "@/components/catalog/CatalogGallery";
+import { useMyCards } from "@/lib/my-cards/myCards";
+import { CatalogGallery } from "@/features/gallery/CatalogGallery";
 import { GeminiApiKeyProvider } from "@/contexts/GeminiApiKeyContext";
 import { ToastProvider } from "@/contexts/ToastContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
-import { ThemeToggle } from "@/components/common/ThemeToggle";
-import { OfflineStatusBanner } from "@/components/common/OfflineStatusBanner";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
-import { useToast } from "@/hooks/useToast";
-import type { ConsumedShareLink } from "@/lib/shareLink";
+import { useToast } from "@/contexts/useToast";
+import type { ConsumedShareLink } from "@/lib/share/shareLink";
 
 const MyCardsPage = lazy(() =>
-  import("@/components/catalog/MyCardsPage").then((m) => ({ default: m.MyCardsPage })),
+  import("@/features/my-cards/MyCardsPage").then((m) => ({ default: m.MyCardsPage })),
 );
 const SimulatorPage = lazy(() =>
-  import("@/components/SimulatorPage").then((m) => ({ default: m.SimulatorPage })),
+  import("@/features/simulator/SimulatorPage").then((m) => ({ default: m.SimulatorPage })),
 );
 
 function TabLoadingFallback() {

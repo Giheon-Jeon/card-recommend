@@ -4,9 +4,7 @@ import {
   type ResolvedTheme,
   type ThemeContextType,
   ThemeContext,
-} from "./themeContextDef";
-
-export type { ThemeMode, ResolvedTheme, ThemeContextType };
+} from "@/contexts/useTheme";
 
 const STORAGE_KEY = "theme-mode";
 
