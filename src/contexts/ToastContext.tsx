@@ -3,11 +3,8 @@ import { CheckCircle2, AlertCircle, AlertTriangle, Info, X } from "lucide-react"
 import {
   type ToastType,
   type ToastItem,
-  type ToastContextType,
   ToastContext,
-} from "./toastContextDef";
-
-export type { ToastType, ToastItem, ToastContextType };
+} from "@/contexts/useToast";
 
 const DEFAULT_DURATION = 4000;
 

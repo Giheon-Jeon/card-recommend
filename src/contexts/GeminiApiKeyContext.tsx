@@ -1,12 +1,9 @@
 import { useState, useEffect, type ReactNode } from "react";
 import {
   type StorageType,
-  type GeminiApiKeyContextType,
   STORAGE_KEY,
   GeminiApiKeyContext,
-} from "./geminiApiKeyContextDef";
-
-export type { StorageType, GeminiApiKeyContextType };
+} from "@/contexts/useGeminiApiKey";
 
 /**
  * [Issue #62] Gemini API 키 전역 상태 관리 프로바이더
