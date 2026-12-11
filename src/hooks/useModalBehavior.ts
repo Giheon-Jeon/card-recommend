@@ -21,6 +21,11 @@ export function useModalBehavior<T extends HTMLElement>(
   onClose: () => void,
 ) {
   const prevActiveElementRef = useRef<HTMLElement | null>(null);
+  // 부모가 다시 렌더링되며 onClose가 새 함수가 되어도 포커스·스크롤 처리를 다시 하지 않도록 최신 값만 참조합니다.
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -40,7 +45,7 @@ export function useModalBehavior<T extends HTMLElement>(
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -77,5 +82,5 @@ export function useModalBehavior<T extends HTMLElement>(
       // 모달 종료 시 이전 활성 요소로 포커스 복원
       prevActiveElementRef.current?.focus?.();
     };
-  }, [containerRef, isOpen, onClose]);
+  }, [containerRef, isOpen]);
 }
