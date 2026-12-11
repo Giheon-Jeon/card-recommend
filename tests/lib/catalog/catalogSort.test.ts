@@ -48,3 +48,11 @@ describe("sortCatalog", () => {
     expect(ids(entries)).toEqual([1, 2, 3, 4]);
   });
 });
+
+describe("sortCatalog - 혜택 많은 순의 천 단위 쉼표", () => {
+  it("1,500원 같은 천 단위 쉼표는 혜택 항목 수로 세지 않는다", () => {
+    const withThousands = card(10, { benefitSummary: "1,500원당 1마일, 1,000원당 1마일" }); // 2개
+    const threeItems = card(11, { benefitSummary: "a 할인, b 할인, c 할인" }); // 3개
+    expect(ids(sortCatalog([withThousands, threeItems], "benefit-desc"))).toEqual([11, 10]);
+  });
+});
