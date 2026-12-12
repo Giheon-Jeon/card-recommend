@@ -52,6 +52,8 @@
 
 ## 3. 변경 전/후 정량 비교
 
+> 아래 수치는 이 보고서를 작성한 #23 당시 기준입니다. 현재 빌드 수치는 [5. 현재 빌드 수치](#5-현재-빌드-수치-2026-12)를 참고하세요.
+
 | 지표 | 최적화 전 (Before) | 최적화 후 (After) | 개선 결과 |
 |---|---|---|---|
 | **메인 진입 JS (`index.js`)** | 953.05 kB (gzip: 179.58 kB) | **18.15 kB** (gzip: 5.87 kB) | **98.1% 크기 절감** ⚡️ |
@@ -70,7 +72,7 @@
 - **개선 내용**:
   - 카탈로그 초기 로드 시 카드명, 카드사, 카테고리, 혜택 요약 텍스트를 기반으로 단어 및 2-gram 단위의 토큰 맵(`tokenMap`)과 카드사/카테고리 ID 맵을 1회 사전 생성.
   - `CatalogGallery`에서 검색/필터 적용 시 전체 카드 목록 순회 대신 사전 인덱스를 통해 후보군을 고속 압축(`searchCatalogIndexed`)하여 검증.
-  - 검색 및 필터링 테스트 속도 대폭 개선 (`tests/CatalogGallery.test.tsx` 기준 7.8초 -> 1.2초로 약 6.4배 단축).
+  - 검색 및 필터링 테스트 속도 대폭 개선 (`tests/features/gallery/CatalogGallery.test.tsx` 기준 7.8초 -> 1.2초로 약 6.4배 단축).
 
 ### 2) 혜택 계산 및 랭킹 메모이제이션 캐시 (`benefitCalculator.ts`)
 - **개선 내용**:
@@ -81,3 +83,20 @@
 ### 3) 컴포넌트 리렌더링 최적화 (`CatalogCardTile.tsx`)
 - **개선 내용**:
   - `CatalogCardTile`을 `React.memo`로 감싸 검색어나 필터 조건 변경 시 이미 렌더링된 타일의 불필요한 가상 DOM 비교 및 리렌더링 방지.
+
+---
+
+## 5. 현재 빌드 수치 (2026-12)
+
+| 청크 | 크기 | 비고 |
+|---|---|---|
+| 진입 (`index.js`) | 111.70 kB (gzip: 33.16 kB) | #23 이후 갤러리 고급 필터·비교·공유 기능이 추가됨 |
+| 카탈로그 (`cards-catalog.js`) | 478.36 kB (gzip: 76.93 kB) | 빌드 시 압축(`compactCatalogPlugin`)으로 675.75 kB에서 29% 감소 |
+| 공통 벤더 (`vendor.js`) | 202.64 kB (gzip: 64.38 kB) | |
+| 혜택 시뮬레이터 (`SimulatorPage.js`) | 154.34 kB (gzip: 42.08 kB) | 명세서 파서·가맹점 규칙 창 분리로 175.69 kB에서 12% 감소 |
+| 내 카드 (`MyCardsPage.js`) | 45.30 kB (gzip: 12.34 kB) | |
+| 가맹점 규칙 창 / 엑셀 파서 / CSV 파서 | 12.19 kB / 6.54 kB / 4.14 kB | 사용할 때만 불러옴 |
+| Gemini AI (`gemini-ai.js`) | 17.99 kB (gzip: 5.45 kB) | |
+
+- 검색 디바운스는 300ms입니다(#23 당시 250ms에서 조정).
+- 카드 타일(`React.memo`)에 고정된 핸들러를 넘겨, 검색어를 입력하는 동안 이미 그려진 타일이 다시 그려지지 않습니다(`tests/features/gallery/CatalogGalleryRenders.test.tsx`).
