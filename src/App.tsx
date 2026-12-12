@@ -37,12 +37,22 @@ const TABS: { id: Tab; label: string; description: string; shortcutKey: string; 
 ];
 
 /** 카드 한 장을 단순화한 워드마크 심볼 */
+/** 로고(public/favicon.svg와 같은 그림). 브랜드 색은 테마와 관계없이 고정합니다. */
 function BrandMark() {
   return (
-    <svg viewBox="0 0 32 22" className="h-5 w-7 shrink-0" aria-hidden="true">
-      <rect x="0.5" y="0.5" width="31" height="21" rx="3.5" className="fill-accent" />
-      <rect x="4.5" y="7" width="7" height="5.5" rx="1.2" className="fill-mark" />
-      <rect x="4.5" y="15.5" width="14" height="1.6" rx="0.8" className="fill-on-accent" opacity="0.55" />
+    <svg viewBox="0 0 64 64" className="h-7 w-7 shrink-0" aria-hidden="true">
+      <rect width="64" height="64" rx="14" fill="#24744d" />
+      <rect x="9" y="17" width="46" height="30" rx="5" fill="#ffffff" />
+      <rect x="14" y="23" width="10" height="8" rx="1.8" fill="#efa831" />
+      <path
+        d="M30 39.5 L37 33 L42 37 L50 27.5"
+        fill="none"
+        stroke="#24744d"
+        strokeWidth="3.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <circle cx="50" cy="27.5" r="2.6" fill="#24744d" />
     </svg>
   );
 }
