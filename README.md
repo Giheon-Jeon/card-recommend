@@ -1,4 +1,4 @@
-# 카드 혜택 트래커
+# <img src="public/favicon.svg" alt="" width="36" align="top"> 카드 혜택 트래커
 
 국내 신용·체크카드 1,450여 장을 둘러보고, 내 지출 패턴에 맞는 카드를 추천받는 웹앱입니다.
 회원가입이나 서버 없이 브라우저에서만 동작하며, 입력한 정보는 내 기기에만 저장됩니다.
@@ -7,7 +7,7 @@
 
 ![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white) ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
 
-![카드 갤러리](docs/images/gallery.webp)
+![카드 혜택 트래커 - 카드 갤러리와 추천 결과 화면](public/og-image.png)
 
 ---
 
