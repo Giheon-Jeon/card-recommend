@@ -56,3 +56,11 @@ describe("sortCatalog - 혜택 많은 순의 천 단위 쉼표", () => {
     expect(ids(sortCatalog([withThousands, threeItems], "benefit-desc"))).toEqual([11, 10]);
   });
 });
+
+describe("sortCatalog - 혜택 많은 순의 가맹점 목록", () => {
+  it('"CGV, 롯데시네마 5,000원 할인"처럼 가맹점을 늘어놓은 항목은 혜택 하나로 센다', () => {
+    const merchantList = card(20, { benefitSummary: "CGV, 롯데시네마, 메가박스 5,000원 할인" }); // 1개
+    const twoItems = card(21, { benefitSummary: "커피 10% 할인, 영화 5,000원 할인" }); // 2개
+    expect(ids(sortCatalog([merchantList, twoItems], "benefit-desc"))).toEqual([21, 20]);
+  });
+});

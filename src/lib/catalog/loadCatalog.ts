@@ -53,13 +53,37 @@ export function formatPerformanceStandard(entry: Pick<CatalogEntry, "performance
  */
 const BENEFIT_ITEM_COMMA = /(?<!\d),\s*|,(?!\d{3}(?!\d))\s*/;
 
-/** 혜택 요약 문자열을 쉼표 기준 항목 배열로 나눕니다. 천 단위 구분 쉼표에서는 나누지 않습니다. */
+/**
+ * 혜택 내용을 담은 항목인지 판단하는 단어. 이런 단어가 없는 조각("CGV", "편의점")은
+ * "CGV, 롯데시네마 5,000원 할인"처럼 가맹점을 쉼표로 늘어놓은 목록의 일부입니다.
+ */
+const BENEFIT_WORD =
+  /할인|적립|캐시백|%|\d원|무료|제공|면제|마일|포인트|서비스|혜택|라운지|보험|\/L|리터|환급|지원|바우처|선택|이용|할부|증정|가능|우대|충전|\d+P\b/;
+
+/**
+ * 혜택 요약 문자열을 혜택 항목 배열로 나눕니다.
+ * - 천 단위 구분 쉼표("1,500원")에서는 나누지 않습니다.
+ * - 혜택 단어가 없는 가맹점 이름은 뒤 항목에 붙여 "CGV, 롯데시네마 5,000원 할인"을 한 항목으로 유지합니다.
+ */
 export function splitBenefitSummary(summary?: string): string[] {
   if (!summary) return [];
-  return summary
+  const pieces = summary
     .split(BENEFIT_ITEM_COMMA)
-    .map((b) => b.trim())
+    .map((piece) => piece.trim())
     .filter(Boolean);
+
+  const items: string[] = [];
+  let merchants: string[] = [];
+  pieces.forEach((piece, index) => {
+    const isLast = index === pieces.length - 1;
+    if (!isLast && !BENEFIT_WORD.test(piece)) {
+      merchants.push(piece);
+      return;
+    }
+    items.push([...merchants, piece].join(", "));
+    merchants = [];
+  });
+  return items;
 }
 
 const catalogBySourceId = new Map(catalogCards.map((entry) => [entry.sourceId, entry]));
