@@ -42,9 +42,9 @@
 - 상태 뱃지("클라이언트 전용", "세션 보관(권장)")를 명시하여 사용자가 보안 의사결정을 주도할 수 있도록 지원합니다.
 
 ### 3.3 단위 테스트를 통한 스토리지 라이프사이클 검증
-- `tests/GeminiApiKeyContext.test.tsx`:
+- `tests/contexts/GeminiApiKeyContext.test.tsx`:
   - `sessionStorage` 우선 로드, 모드별 상호 배타적 저장 및 삭제 동작 단위 검증
-- `tests/ApiKeySettings.test.tsx`:
+- `tests/features/simulator/importer/ApiKeySettings.test.tsx`:
   - 보안 배너 렌더링, 라디오 변경 이벤트, 접근성 표준(Accessible Form Control) 검증
 
 ---
