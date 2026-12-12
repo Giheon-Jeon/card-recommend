@@ -1,159 +1,159 @@
-# 카드 혜택 트래커 (Card Benefit Tracker)
-## 국내 카드 카탈로그를 둘러보고, 내 카드를 담아 지출 패턴에 맞는 최적의 카드를 추천해주는 개인용 웹앱
+# 카드 혜택 트래커
 
-<p align="center">
-  <strong>Giheon-Jeon / card-recommend</strong><br>
-  합리적인 카드 소비를 위한 개인 맞춤형 혜택 계산기
-</p>
+국내 신용·체크카드 1,450여 장을 둘러보고, 내 지출 패턴에 맞는 카드를 추천받는 웹앱입니다.
+회원가입이나 서버 없이 브라우저에서만 동작하며, 입력한 정보는 내 기기에만 저장됩니다.
 
----
+**👉 [사이트 바로 가기](https://card-recommend-weld.vercel.app/)**
 
-## 📌 목차
-- [주요 기능](#-주요-기능)
-- [🛠 기술 스택 및 선정 이유](#-기술-스택-및-선정-이유)
-- [🎨 디자인 시스템](#-디자인-시스템)
-- [🏗 아키텍처 및 폴더 구조](#-아키텍처-및-폴더-구조)
-- [🤝 협업 및 자동화 규칙](#-협업-및-자동화-규칙)
-- [🚀 시작하기](#-시작하기)
-- [🔄 카드 카탈로그 자동 수집](#-카드-카탈로그-자동-수집)
-- [⚡️ 성능 최적화](#️-성능-최적화)
+![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react&logoColor=61DAFB) ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white) ![Vite](https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white) ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS_v4-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white) ![Vitest](https://img.shields.io/badge/Vitest-6E9F18?style=flat-square&logo=vitest&logoColor=white)
+
+![카드 갤러리](docs/images/gallery.webp)
 
 ---
 
-## ✨ 주요 기능
-1. **카드 갤러리**: 카드고릴라에서 수집한 1,400여 개 국내 신용/체크카드를 카드명·카드사·종류로 검색/필터링하며 둘러볼 수 있습니다.
-   - **다중 정렬 옵션**: 기본 추천순 외에 연회비 낮은순/높은순, 카드명 가나다순, 최신순 다중 정렬 옵션을 제공하여 원하는 조건의 카드를 빠르게 탐색할 수 있습니다.
-   - **고급 필터**: 혜택 카테고리(하나라도 포함/모두 포함), 연회비 상한, 전월실적 조건을 조합해 카드를 좁히고, 적용 중인 조건을 칩으로 개별 해제할 수 있습니다.
-2. **내 카드 담기 및 백업 관리**: 관심 있거나 보유한 카드를 "내 카드"에 담아 관리하고, 담은 카드들의 연회비 합계를 한눈에 확인할 수 있습니다.
-   - **JSON 백업 및 가져오기**: 담아둔 내 카드 목록을 JSON 파일로 안전하게 내보내거나, 스키마 유효성 검증을 거쳐 손쉽게 복구 및 불러오기를 수행할 수 있습니다.
-   - **카드 직접 등록**: 카탈로그에 없는 카드나 전월실적 구간별 혜택을 정확히 아는 카드를 직접 등록·수정하면 시뮬레이터 추천에 자동으로 포함되고, JSON 백업에도 함께 저장됩니다.
-3. **혜택 시뮬레이터**: 카테고리별 예상 월 지출액을 입력하면 맞춤형 혜택을 분석합니다.
-   - **내 카드 중 추천**: 담아둔 카드 중 순혜택(혜택액 − 월 환산 연회비)이 가장 큰 카드와, 카테고리별 최적 카드 조합을 계산합니다.
-   - **전체 카드 중 추천**: 즐겨찾기 여부와 무관하게 카탈로그의 전체 카드를 대상으로 동일하게 계산합니다.
-   - **지출 프로필 영구 저장 & 슬라이더 스케일링**: 설정한 지출 내역은 브라우저 LocalStorage에 영구 보존되며, 전체 예산 슬라이더로 카테고리 비율을 유지한 채 일괄 스케일링하거나 기본값으로 초기화할 수 있습니다.
-   - **카드 교체 손익분기**: 지금 쓰는 카드를 추천 카드로 바꿨을 때 연간·첫해 순이익 변화와 연회비 회수 기간을 계산하고, 손해인 경우 교체 비권장을 안내합니다.
-   - **월별 지출 기록**: 매달 지출을 기록해 최근 6~12개월 지출과 1위 카드 예상 순혜택 추이를 차트로 확인하고, 지난 기록을 다시 불러올 수 있습니다.
-   - **링크로 공유**: 시뮬레이션 지출(기본은 금액 대신 비율)과 비교 중인 카드를 링크로 복사해 다른 기기에서 같은 화면을 바로 열 수 있습니다.
-4. **스마트 외부 지출 내역 가져오기**: 결제 문자/카드사 알림 텍스트나 영수증 이미지를 업로드하면 지출 항목을 자동으로 카테고리별로 분류해 시뮬레이터에 반영합니다.
-   - **환불 내역 음수 금액 자동 차감**: 결제 취소 및 환불 건(-금액)을 정확히 인식하여 해당 카테고리의 지출 총액에서 자동으로 상쇄 차감합니다.
-   - **파싱 결과 검토 및 직접 추가/일괄 삭제**: 지출 파싱 결과 테이블에서 누락된 결제 내역을 직접 행 추가하거나, 불필요한 항목들을 다중 선택하여 일괄 삭제할 수 있습니다.
-   - **영수증 파일 용량 및 포맷 사전 검증**: 영수증 업로드 시 파일 크기(최대 10MB) 및 지원 확장자(JPEG, PNG, WEBP 등)를 사전에 검증하여 안정적인 파싱을 보장합니다.
-   - **Gemini API Key 보안 스토리지**: Gemini 3.5 Flash 기반 고정밀 AI 분석을 위해 API Key를 등록할 수 있으며, 서버 전송 없이 브라우저 로컬 스토리지에 격리 보관 및 마스킹 처리되어 안전하게 관리됩니다 (미등록 시 로컬 규칙 기반 파서로 기본 동작).
+## 무엇을 할 수 있나요?
+
+### 1. 카드 둘러보기
+카드 이름·카드사로 검색하고, 혜택 카테고리·연회비 상한·전월실적 조건으로 좁혀 볼 수 있습니다.
+연회비 낮은순, 혜택 많은 순 등으로 정렬할 수 있고, 적용 중인 조건은 칩으로 하나씩 해제합니다.
+
+![고급 필터](docs/images/gallery-filters.webp)
+
+### 2. 카드 비교
+최대 3장을 골라 연회비, 연간 예상 순혜택, 연회비를 되찾는 시점, 카테고리별 혜택률을 한 표로 비교합니다.
+비교표는 링크로 공유하거나 인쇄·PDF로 저장할 수 있습니다.
+
+![카드 비교 (다크 모드)](docs/images/compare.webp)
+
+### 3. 내 카드 관리
+가진 카드나 관심 카드를 담으면 연회비 합계, 연간 예상 혜택, 전월실적 달성 여부를 한눈에 보여 줍니다.
+카드마다 유지·해지 판단과 연회비 청구일 알림을 확인할 수 있습니다.
+- 카탈로그에 없는 카드나 실적 구간별 혜택을 정확히 아는 카드는 **직접 등록**할 수 있습니다.
+- 내 카드 목록은 JSON 파일로 백업하고 다시 불러올 수 있습니다.
+
+![내 카드](docs/images/my-cards.webp)
+
+### 4. 혜택 시뮬레이터
+카테고리별 월 지출을 입력하거나 "직장인 통근러" 같은 프리셋을 고르면, 순혜택(혜택 − 월 환산 연회비)이 큰 카드 순으로 바로 추천합니다.
+- 내 카드 중에서, 또는 전체 카드 중에서 추천받을 수 있습니다.
+- 카테고리별 최적 카드 조합, 지금 쓰는 카드를 바꿨을 때의 손익, 월별 지출 기록과 추이를 볼 수 있습니다.
+- 지출 설정은 링크로 공유할 수 있습니다(기본은 금액 대신 비율).
+
+![혜택 시뮬레이터](docs/images/simulator.webp)
+
+### 5. 지출 내역 가져오기
+카드사 엑셀·CSV 명세서, 결제 문자, 영수증 사진에서 지출을 읽어 카테고리별로 자동 분류합니다.
+결과 표에서 고치거나 지운 뒤 시뮬레이터에 반영할 수 있고, 환불·취소 건은 자동으로 빼서 계산합니다.
+- Gemini API Key를 등록하면 AI로 더 정확하게 분석합니다. 키는 브라우저에만 저장되고 Gemini 호출에만 쓰입니다.
+- 키가 없어도 기본 규칙으로 분석하며, 체험용 데모로 바로 써 볼 수 있습니다.
+
+<p align="center"><img src="docs/images/importer.webp" alt="지출 내역 가져오기" width="600"></p>
+
+### 모바일·다크 모드
+모바일에서는 하단 탭바로 이동하고, 라이트·다크·시스템 테마를 고를 수 있습니다.
+설치형 앱(PWA)으로 쓸 수 있고 오프라인에서도 열립니다.
+
+<p align="center"><img src="docs/images/mobile.webp" alt="모바일 화면 (라이트 / 다크)" width="600"></p>
 
 ---
 
-## 🛠 기술 스택 및 선정 이유
-
-### Frontend
-![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)
-
-- **Vite + React**: 가볍고 빠른 빌드 속도로 즉각적인 화면 렌더링 및 생산성을 높이기 위해 선정.
-- **TypeScript**: 카드 데이터 및 계산 로직 내의 데이터 구조(Type) 안정성 및 오차 예방.
-- **Tailwind CSS v4**: `@tailwindcss/vite` 기반으로 빠르고 조화로운 UI 레이아웃 설계.
-- **Vitest**: 계산 로직과 추천 알고리즘의 정확성을 보장하기 위한 단위 테스트 환경 제공.
-- **@google/generative-ai (Gemini)**: 지출 내역 텍스트/영수증 이미지에서 상호명·금액·카테고리를 추출하는 AI 분석기에 사용. API Key는 기본적으로 브라우저 sessionStorage(탭을 닫으면 삭제)에 저장되며, 사용자가 선택한 경우에만 localStorage에 보관됩니다. 키는 Gemini API 호출에만 사용되고 별도 서버로 전송되지 않습니다.
-
----
-
-## 🎨 디자인 시스템
-"지갑과 계산기" 콘셉트: 인터페이스는 조용한 중성 톤으로 두고, 색은 실제 카드 이미지와 금액의 의미(이득/비용)에만 씁니다.
-
-- **의미 토큰** (`src/index.css`): `paper`·`surface`·`sunken`(면), `ink`·`ink-muted`·`ink-subtle`(글자), `line`·`line-strong`(선), `accent`·`gain`(이득·주요 동작), `cost`(연회비·손해), `mark`(1위·강조). 라이트/다크는 CSS 변수 값만 바뀌므로 새 화면에는 `dark:` 클래스 대신 토큰 클래스(`bg-surface`, `text-ink` 등)를 사용합니다.
-- **팔레트**: OKLCH 기반 회녹색 중성 / 만원권 녹색 / 비용 적색 / 오만원권 금색. 기존 `slate`·`indigo`·`emerald`·`rose`·`amber` 이름은 새 팔레트에 연결되어 있습니다.
-- **글꼴**: Pretendard Variable(dynamic subset, 자체 호스팅). 금액에는 고정폭 숫자 유틸리티 `.num`을 사용합니다.
-- **레이아웃**: 데스크톱은 상단 탭, 모바일은 하단 고정 탭바. 하단 고정 요소는 `--tabbar-h` 위에 배치합니다.
-- **접근성**: 본문 대비 17:1, 보조 텍스트 5:1 이상, `prefers-reduced-motion` 및 `:focus-visible` 대응.
-
----
-
-## 🏗 아키텍처 및 폴더 구조
-유지보수성과 계산 로직의 격리를 고려한 구조 채택. 서버 없이 전부 클라이언트에서 동작하는 SPA입니다.
-```text
-card-recommend/
-├── 📁 data/
-│   ├── categories.json            # 지출 카테고리 정의
-│   └── 📁 catalog/                # fetch:catalog로 수집한 전체 카드 데이터 (cards-catalog.json)
-├── 📁 src/
-│   ├── App.tsx                    # 탭 전환 셸 (카드 갤러리 / 내 카드 / 혜택 시뮬레이터)
-│   ├── 📁 features/               # 화면 단위 기능 (화면에서만 쓰는 컴포넌트·훅을 함께 둠)
-│   │   ├── 📁 gallery/            # 카드 갤러리: 검색·고급 필터, 카드 비교
-│   │   ├── 📁 my-cards/           # 내 카드: 실적·연회비 관리, 백업/복원, 카드 직접 등록
-│   │   └── 📁 simulator/          # 혜택 시뮬레이터: 지출 입력, 추천 결과, 포트폴리오, 교체 분석, 월별 기록
-│   │       └── 📁 importer/       # 지출 내역 가져오기 (텍스트·영수증 OCR·CSV/엑셀)
-│   ├── 📁 components/             # 여러 화면이 함께 쓰는 UI (오류 경계, 테마 토글, 카드 상세, charts/)
-│   ├── 📁 contexts/               # 전역 상태 (테마, 토스트, Gemini API Key): Provider + use 훅
-│   ├── 📁 hooks/                  # 범용 훅 (디바운스, 단축키, 모달 동작)
-│   ├── 📁 lib/                    # UI와 분리된 순수 로직
-│   │   ├── 📁 catalog/            # 카탈로그 로드·검색 인덱스, 혜택 요약 → Card 변환
-│   │   ├── 📁 benefits/           # 혜택 계산, 추천·포트폴리오, 교체 손익, 세금 공제
-│   │   ├── 📁 my-cards/           # 내 카드·직접 등록 카드 저장/백업, 실적 D-Day, 연회비
-│   │   ├── 📁 spending/           # 지출 프로필·프리셋·월별 기록
-│   │   ├── 📁 importer/           # 지출 파서 (텍스트/CSV/엑셀/영수증), 가맹점 규칙
-│   │   └── 📁 share/              # 링크·텍스트 공유
-│   └── 📁 types/                  # 공통 타입 (Card, CatalogEntry 등)
-├── 📁 tests/                      # Vitest 테스트 (src와 같은 폴더 구조, app/은 앱 전역 검증)
-└── 📁 scripts/
-    └── fetchCardCatalog.ts        # 카드고릴라 카탈로그 수집 스크립트
-```
-
-### 데이터 흐름
-- 카드 갤러리·내 카드·혜택 시뮬레이터는 모두 `data/catalog/cards-catalog.json`(카탈로그)을 기준으로 동작합니다.
-- `src/lib/catalog/cardConverter.ts`가 카탈로그의 자연어 혜택 요약(`benefitSummary`)을 키워드 매칭으로 파싱해, 계산기가 이해하는 카테고리별 할인/적립률(`Card` 타입)로 변환합니다. 카탈로그에는 전월실적 구간 정보가 없어, 모든 카탈로그 카드는 실적 조건 없이(0원부터) 혜택이 적용되는 것으로 근사합니다.
-- 전월실적 구간까지 정확히 반영하고 싶다면 **내 카드 → 카드 직접 등록**에서 구간별 혜택을 입력할 수 있습니다. 등록한 카드는 시뮬레이터 추천에 함께 포함됩니다.
-
----
-
-## 🤝 협업 및 자동화 규칙
-- **Git Branch Strategy**: `main` 브랜치 직접 커밋 금지, `BE-전기헌-(이슈번호)` 형태의 Feature 브랜치 전략 준수.
-- **Commit Message Convention**: 규칙적인 이모지 및 태그를 사용한 Conventional Commit 스타일 엄수.
-
----
-
-## 🚀 시작하기
-아래 명령어를 통해 프로젝트 패키지를 설치하고 개발 서버를 가동합니다.
+## 시작하기
 ```bash
 npm install
-npm run dev
+npm run dev             # 개발 서버
 ```
 
-기타 스크립트:
-```bash
-npm run build           # 타입 체크 + 프로덕션 빌드
-npm run test            # Vitest 단위 테스트 실행
-npm run test:coverage   # Vitest 테스트 커버리지 리포트 생성
-npm run lint            # oxlint 코드 정적 분석
-npm run lint:a11y       # jsx-a11y 웹 접근성 정적 분석
-npm run fetch:catalog   # 카드 카탈로그 수집/갱신
-```
+| 명령 | 설명 |
+|---|---|
+| `npm run build` | 타입 검사 + 프로덕션 빌드 |
+| `npm test` | 테스트 실행 (`npm run test:coverage`로 커버리지) |
+| `npm run lint` / `npm run lint:a11y` | 정적 분석 / 웹 접근성 검사 |
+| `npm run fetch:catalog` | 카드 카탈로그 수집·갱신 |
 
 ---
 
-## 🔄 카드 카탈로그 자동 수집
-`scripts/fetchCardCatalog.ts`는 카드고릴라(card-gorilla.com) 상세 페이지에 SEO용으로 정적 렌더링되는 `application/ld+json`을 읽어 카드명 / 카드사 / 연회비 / 이미지 URL / 혜택 요약을 `data/catalog/cards-catalog.json`에 모아줍니다. 앱의 카드 갤러리·내 카드·혜택 시뮬레이터는 이 파일을 기준으로 동작합니다.
+## 더 알아보기
+
+<details>
+<summary><b>폴더 구조</b></summary>
+
+```text
+card-recommend/
+├── data/
+│   ├── categories.json        # 지출 카테고리 정의
+│   └── catalog/               # 수집한 전체 카드 데이터 (cards-catalog.json)
+├── src/
+│   ├── App.tsx                # 탭 전환 (카드 갤러리 / 내 카드 / 혜택 시뮬레이터)
+│   ├── features/              # 화면별 기능
+│   │   ├── gallery/           # 카드 갤러리: 검색·필터, 카드 비교
+│   │   ├── my-cards/          # 내 카드: 실적·연회비 관리, 백업, 직접 등록
+│   │   └── simulator/         # 혜택 시뮬레이터 (+ importer/: 지출 내역 가져오기)
+│   ├── components/            # 여러 화면이 함께 쓰는 UI
+│   ├── contexts/              # 전역 상태 (테마, 알림, Gemini API Key)
+│   ├── hooks/                 # 범용 훅
+│   ├── lib/                   # 화면과 분리된 계산·데이터 로직
+│   │   ├── catalog/           # 카탈로그 로드·검색, 혜택 요약 해석
+│   │   ├── benefits/          # 혜택 계산, 추천, 교체 손익
+│   │   ├── my-cards/          # 내 카드 저장·백업, 실적·연회비
+│   │   ├── spending/          # 지출 프로필·프리셋·월별 기록
+│   │   ├── importer/          # 지출 파서 (텍스트/CSV/엑셀/영수증)
+│   │   └── share/             # 링크 공유
+│   └── types/
+├── tests/                     # src와 같은 폴더 구조
+└── scripts/fetchCardCatalog.ts
+```
+</details>
+
+<details>
+<summary><b>추천은 어떻게 계산하나요?</b></summary>
+
+- 모든 화면은 `data/catalog/cards-catalog.json`(카드고릴라에서 수집한 카탈로그)을 기준으로 동작합니다.
+- 카탈로그의 혜택 요약 문장을 키워드로 해석해 카테고리별 할인·적립률로 바꾼 뒤(`src/lib/catalog/cardConverter.ts`), 입력한 지출에 적용해 순혜택을 계산합니다.
+- 카탈로그에는 전월실적 구간 정보가 없어, 카탈로그 카드는 실적 조건 없이 혜택이 적용된다고 가정합니다. 구간별 혜택을 정확히 반영하려면 **내 카드 → 카드 직접 등록**을 사용하세요.
+</details>
+
+<details>
+<summary><b>카드 카탈로그 수집</b></summary>
+
+`scripts/fetchCardCatalog.ts`는 카드고릴라 상세 페이지의 구조화 데이터(`application/ld+json`)에서 카드명·카드사·연회비·이미지·혜택 요약을 모아 `data/catalog/cards-catalog.json`에 저장합니다.
 
 ```bash
-npm run fetch:catalog                 # 전체 카드 수집
+npm run fetch:catalog                 # 전체 수집
 npm run fetch:catalog -- --limit=50   # 개수 제한 (테스트용)
 ```
+- 요청 사이에 0.3초 간격을 둡니다. 카드고릴라 이용약관을 주기적으로 확인하고 과도한 요청은 피해 주세요.
+- 전월실적 구간별 혜택은 수집하지 않습니다.
+</details>
 
-* 사이트맵(`sitemap-cards.xml`)에서 카드 ID 목록을 가져온 뒤, 요청 간 0.3초 간격을 두고 순회합니다.
-* 카드고릴라 이용약관에 크롤링 제한 조항이 있는지 정기적으로 직접 확인하고, 과도한 요청은 피해주세요.
-* 이 스크립트는 전월실적 구간별 상세 혜택(`tiers`)까지는 수집하지 않습니다. 실적 구간이 필요한 카드는 앱의 **카드 직접 등록** 기능을 사용하세요.
+<details>
+<summary><b>디자인 시스템</b></summary>
 
----
+- "지갑과 계산기" 콘셉트: 화면은 차분한 중성 톤으로 두고, 색은 카드 이미지와 금액의 의미(이득·비용)에만 씁니다.
+- 색은 `src/index.css`의 의미 토큰(`bg-surface`, `text-ink`, `text-gain`, `text-cost` 등)으로 지정하며, 라이트/다크는 CSS 변수 값만 바뀝니다.
+- 글꼴은 Pretendard Variable(자체 호스팅), 금액에는 고정폭 숫자(`.num`)를 씁니다.
+- 본문 대비 17:1, 보조 텍스트 5:1 이상이며 `prefers-reduced-motion`과 키보드 포커스 표시를 지원합니다. → [접근성 점검 보고서](docs/accessibility-scanner-report.md)
+</details>
 
-## ⚡️ 성능 최적화
-약 1,450개 카드의 대용량 카탈로그 데이터(원본 JSON 783KB)를 쾌적하게 렌더링하고 검색하기 위해 다양한 성능 최적화를 적용했습니다.
+<details>
+<summary><b>성능 최적화</b></summary>
 
-1. **검색 입력 디바운스 (`useDebounce`)**: 입력 반응성은 0ms로 즉각 유지하면서, 300ms 디바운스를 적용하여 1,400여 개 배열의 연속적인 필터링 부하를 대폭 줄였습니다.
-2. **번들 청크 분할 및 지연 로드 (Code Splitting & Lazy Loading)**: Vite `manualChunks`로 대용량 카탈로그 JSON과 벤더 라이브러리를 분리하고, 서브 페이지를 `React.lazy`로 지연 로드하여 진입 JS 크기를 **953kB에서 18kB(98.1% 절감)**로 줄였습니다(#23 당시 기준). 이후 기능이 늘어 현재 진입 청크(`index`)는 111.7kB(gzip 33.2kB)입니다.
-3. **네이티브 가상화 & 무한 스크롤**: CSS `content-visibility: auto`와 `IntersectionObserver`를 적용하여 반응형 Grid 구조를 유지하면서 뷰포트 밖의 렌더링 비용을 0으로 단축했습니다.
-4. **카탈로그 빌드 시 압축**: 화면에서 쓰지 않는 수집 시각을 빼고, `sourceId`로 만들 수 있는 상세 주소와 공통 CDN 주소 앞부분을 생략한 뒤 앱에서 다시 펼칩니다(`compactCatalogPlugin`, `lib/catalog/catalogCompaction.ts`). 카탈로그 청크를 **675.75kB → 478.36kB(gzip 93.18kB → 76.93kB)**로 줄였습니다.
-5. **필요할 때만 불러오기**: CSV·엑셀 명세서 파서는 분석을 시작할 때, 가맹점 규칙 관리 창은 열 때 동적으로 불러와 시뮬레이터 청크를 **175.69kB → 154.34kB(gzip 47.95kB → 42.09kB)**로 줄였습니다.
-6. **카드 타일 리렌더 방지**: `React.memo`로 감싼 카드 타일에 매 렌더마다 새 함수가 전달되어 memo가 무력화되던 문제를 고쳐, 검색어를 입력하는 동안 화면의 카드 타일이 다시 그려지지 않습니다(입력 4번 기준 타일 렌더 80회 → 0회).
+- 카탈로그·외부 라이브러리를 별도 파일로 나누고, 화면과 무거운 기능(명세서 파서 등)은 필요할 때만 불러옵니다.
+- 빌드할 때 카탈로그에서 쓰지 않는 값을 빼 카탈로그 파일을 29% 줄였습니다(gzip 93kB → 77kB).
+- 검색 입력 디바운스(300ms), 화면 밖 카드 렌더링 생략(`content-visibility`), 무한 스크롤, 카드 타일 리렌더 방지를 적용했습니다.
 
-> 자세한 전/후 벤치마크 및 가상화 비교 분석은 [성능 최적화 보고서](docs/performance-optimization.md)에서 확인하실 수 있습니다.
+→ [성능 최적화 보고서](docs/performance-optimization.md)
+</details>
 
+<details>
+<summary><b>보안</b></summary>
+
+- 서버가 없고 모든 데이터는 브라우저 저장소에만 보관됩니다.
+- CSP 등 보안 헤더를 적용했고, Gemini API Key는 기본적으로 탭을 닫으면 지워지는 sessionStorage에 저장합니다. → [Gemini API Key 보안 검토](docs/gemini-api-key-security-review.md)
+</details>
+
+<details>
+<summary><b>협업 규칙</b></summary>
+
+- `main`에 직접 커밋하지 않고 `BE-전기헌-(작업명)` 브랜치에서 작업한 뒤 머지합니다.
+- 커밋 메시지는 `feat:`, `fix:`, `refactor:`, `docs:` 등 Conventional Commits 형식을 따릅니다.
+</details>
