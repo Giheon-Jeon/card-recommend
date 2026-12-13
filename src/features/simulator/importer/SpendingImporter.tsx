@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState, type ComponentType } from "react";
-import { AlertCircle, FileSpreadsheet, FileText, HelpCircle, RefreshCw, SlidersHorizontal, Upload, Zap } from "lucide-react";
+import { AlertCircle, FileSpreadsheet, FileText, HelpCircle, SlidersHorizontal, Upload, Zap } from "lucide-react";
 import { parseTextLocally, parseWithGemini, type ParsedSpendingItem } from "@/lib/importer/importerParser";
 import { validateCsvFile, validateExcelFile } from "@/lib/importer/statementFileValidation";
 import { GEMINI_MODEL_LABEL } from "@/lib/geminiConfig";
@@ -272,8 +272,18 @@ export function SpendingImporter({ categories, onImport }: SpendingImporterProps
       {isAnalyzing && (
         <div className="absolute inset-0 z-10 flex flex-col items-center justify-center rounded-2xl bg-surface/80 backdrop-blur-xs">
           <div className="flex flex-col items-center gap-3">
-            <RefreshCw className="h-8 w-8 text-accent-ink animate-spin" />
-            <div className="text-sm font-bold text-ink animate-pulse">지출 내역 분석 및 카테고리 매핑 중...</div>
+            {/* 문서를 한 줄씩 읽어 내려가는 모양 */}
+            <div aria-hidden="true" className="relative flex h-14 w-11 flex-col gap-1.5 overflow-hidden rounded-md border border-line-strong bg-surface p-2 shadow-sm">
+              <span className="h-1 w-full rounded-full bg-sunken" />
+              <span className="h-1 w-4/5 rounded-full bg-sunken" />
+              <span className="h-1 w-full rounded-full bg-sunken" />
+              <span className="h-1 w-3/5 rounded-full bg-sunken" />
+              <span className="absolute inset-x-0 h-0.5 bg-accent shadow-[0_0_8px_var(--accent)] animate-[scan_1.6s_ease-in-out_infinite]" />
+            </div>
+            <output className="block text-sm font-bold text-ink">지출 내역 분석 및 카테고리 매핑 중...</output>
+            <div aria-hidden="true" className="h-1 w-40 overflow-hidden rounded-full bg-sunken">
+              <span className="block h-full w-2/5 rounded-full bg-accent animate-[indeterminate_1.2s_ease-in-out_infinite]" />
+            </div>
             <div className="text-[10px] text-ink-subtle">{GEMINI_MODEL_LABEL} AI가 지출 항목을 파싱하고 있습니다.</div>
           </div>
         </div>

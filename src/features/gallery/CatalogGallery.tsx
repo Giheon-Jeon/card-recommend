@@ -8,7 +8,7 @@ import { CATALOG_SORT_OPTIONS, sortCatalog, type CatalogSortOption } from "@/lib
 import { useDebounce } from "@/hooks/useDebounce";
 import { useIncrementalList } from "@/hooks/useIncrementalList";
 import { CardDetailModal } from "@/components/CardDetailModal";
-import { CatalogCardTile } from "@/features/gallery/CatalogCardTile";
+import { CatalogCardTile, type TileOrigin } from "@/features/gallery/CatalogCardTile";
 import { CardComparisonDrawer } from "@/features/gallery/CardComparisonDrawer";
 import { CardComparisonModal } from "@/features/gallery/CardComparisonModal";
 import { AdvancedFilterPanel, ActiveFilterChips } from "@/features/gallery/AdvancedFilterPanel";
@@ -31,6 +31,11 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
   const [filters, setFilters] = useState<GalleryFilters>(INITIAL_GALLERY_FILTERS);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [selected, setSelected] = useState<CatalogEntry | null>(null);
+  const [selectedOrigin, setSelectedOrigin] = useState<TileOrigin | null>(null);
+  const handleSelect = useCallback((entry: CatalogEntry, origin?: TileOrigin) => {
+    setSelectedOrigin(origin ?? null);
+    setSelected(entry);
+  }, []);
   const advancedCounts = useMemo(() => getAdvancedFilterCounts(), []);
   const [initialCompareCards] = useState(() =>
     (initialCompareIds ?? [])
@@ -229,11 +234,12 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
       ) : (
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((entry) => (
+            {visible.map((entry, index) => (
               <CatalogCardTile
                 key={entry.sourceId}
                 entry={entry}
-                onSelect={setSelected}
+                index={index}
+                onSelect={handleSelect}
                 inMyCards={myCards.has(entry.sourceId)}
                 onToggleMyCards={toggleMyCard}
                 isCompared={comparison.isSelected(entry.sourceId)}
@@ -259,6 +265,7 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
 
       <CardDetailModal
         entry={selected}
+        originRect={selectedOrigin}
         onClose={() => setSelected(null)}
         inMyCards={selected ? myCards.has(selected.sourceId) : false}
         onToggleMyCards={toggleMyCard}

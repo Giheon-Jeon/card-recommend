@@ -1,5 +1,6 @@
 import { Fragment, useState } from "react";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import * as m from "motion/react-m";
 import { formatWon } from "@/lib/format";
 import { getCategoryLabel } from "@/lib/catalog/loadCatalog";
 import { getCardAdvice, type CardAdviceMap } from "@/lib/benefits/cardAdvice";
@@ -36,6 +37,7 @@ const CARD_TYPE_LABEL: Record<CardType, string> = {
 export function CardList({ evaluations, cardTypes, categories, onToggleCardType }: CardListProps) {
   const { apiKey } = useGeminiApiKey();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const bestNet = Math.max(0, ...evaluations.map((evaluation) => evaluation.netMonthlyBenefit));
   const [advice, setAdvice] = useState<CardAdviceMap>({});
   const [adviceLoading, setAdviceLoading] = useState(false);
   const [adviceError, setAdviceError] = useState(null as string | null);
@@ -118,14 +120,19 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
               </tr>
             )}
             {evaluations.map((evaluation, i) => {
+              const netRatio = bestNet > 0 ? Math.max(0, evaluation.netMonthlyBenefit) / bestNet : 0;
               const isBest = i === 0 && evaluation.meetsMinimum && !evaluation.card.hasFallbackBenefitOnly;
               const isExpanded = expandedId === evaluation.card.id;
               const cardAdvice = advice[evaluation.card.id];
 
               return (
                 <Fragment key={evaluation.card.id}>
-                  <tr
-                    className={`border-b border-line transition hover:bg-accent-soft/40 ${
+                  {/* 처음엔 위에서부터 차례로 나타납니다 */}
+                  <m.tr
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.35, delay: Math.min(i, 8) * 0.04 }}
+                    className={`border-b border-line transition-colors hover:bg-accent-soft/40 ${
                       isBest ? "bg-accent-soft/60" : ""
                     } ${isExpanded ? "border-b-0" : ""}`}
                   >
@@ -170,6 +177,15 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
                     <td className="py-3 pr-4 text-ink-muted">{formatWon(evaluation.totalMonthlyBenefit)}</td>
                     <td className="py-3 pr-4 font-semibold text-ink">
                       {formatWon(evaluation.netMonthlyBenefit)}
+                      {/* 1위 대비 순혜택 비율 막대 */}
+                      <span aria-hidden="true" className="mt-1 block h-1 w-20 overflow-hidden rounded-full bg-sunken">
+                        <m.span
+                          className="block h-full origin-left rounded-full bg-accent"
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: netRatio }}
+                          transition={{ duration: 0.6, delay: 0.1 + Math.min(i, 8) * 0.04 }}
+                        />
+                      </span>
                     </td>
                     <td className="py-3 pr-4 text-right">
                       <button
@@ -181,7 +197,7 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
                         {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                       </button>
                     </td>
-                  </tr>
+                  </m.tr>
                   {isExpanded && (
                     <tr className="border-b border-line bg-sunken/60">
                       <td colSpan={6} className="px-4 py-4">

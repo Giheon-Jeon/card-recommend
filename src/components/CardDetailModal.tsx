@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import * as m from "motion/react-m";
 import type { CatalogEntry } from "@/types/catalog";
 import { BENEFIT_TYPE_LABELS, formatWon, formatRate } from "@/lib/format";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
@@ -13,6 +14,19 @@ interface CardDetailModalProps {
   inMyCards?: boolean;
   onToggleMyCards?: (entry: CatalogEntry) => void;
   monthlyBenefit?: number;
+  /** 클릭한 카드의 화면 위치. 주면 창이 그 자리에서 커지며 열립니다. */
+  originRect?: { x: number; y: number; width: number; height: number } | null;
+}
+
+/** 창이 처음 나타날 때의 위치·크기. 카드 위치를 알면 거기서, 모르면 제자리에서 살짝 커집니다. */
+function getOpeningState(origin: CardDetailModalProps["originRect"]) {
+  if (!origin || typeof window === "undefined") return { opacity: 0, scale: 0.96, y: 8 };
+  return {
+    opacity: 0,
+    scale: Math.min(0.8, Math.max(0.3, origin.width / 512)),
+    x: origin.x + origin.width / 2 - window.innerWidth / 2,
+    y: origin.y + origin.height / 2 - window.innerHeight / 2,
+  };
 }
 
 export function CardDetailModal({
@@ -21,6 +35,7 @@ export function CardDetailModal({
   inMyCards = false,
   onToggleMyCards = () => {},
   monthlyBenefit,
+  originRect = null,
 }: CardDetailModalProps) {
   const [prevEntry, setPrevEntry] = useState(entry);
   const [imgError, setImgError] = useState(false);
@@ -62,7 +77,12 @@ export function CardDetailModal({
         onClick={onClose}
         className="fixed inset-0 h-full w-full bg-slate-900/50 backdrop-blur-sm -z-10 cursor-default border-none"
       />
-      <div className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface dark:border dark:border-slate-800 shadow-2xl animate-[popIn_0.18s_ease-out]">
+      <m.div
+        initial={getOpeningState(originRect)}
+        animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
+        transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.8 }}
+        className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface dark:border dark:border-slate-800 shadow-2xl"
+      >
         <div className="relative flex items-center justify-center bg-sunken px-6 py-8">
           <button
             type="button"
@@ -314,7 +334,7 @@ export function CardDetailModal({
             </a>
           </div>
         </div>
-      </div>
+      </m.div>
     </dialog>
   );
 }

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { formatWon } from "@/lib/format";
+import * as m from "motion/react-m";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { getCategoryLabel } from "@/lib/catalog/loadCatalog";
 import type { Category } from "@/types/card";
 import type { CardEvaluation, CategoryWinner } from "@/types/recommendation";
@@ -281,10 +283,21 @@ export function RecommendationResult({
       {activeTab === "single" ? (
         <>
           {top ? (
-            <div
+            <m.div
+              key={top.card.id}
               data-testid="top-card-banner"
-              className="mb-6 flex flex-col gap-3 rounded-xl border border-line bg-sunken p-5 text-ink"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="relative mb-6 flex flex-col gap-3 overflow-hidden rounded-xl border border-line bg-sunken p-5 text-ink"
             >
+              {/* 1위 카드가 정해지면 금색 빛이 한 번 훑고 지나갑니다 */}
+              <m.span
+                aria-hidden="true"
+                initial={{ x: "-120%" }}
+                animate={{ x: "220%" }}
+                transition={{ duration: 1.1, delay: 0.25, ease: "easeInOut" }}
+                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-mark/25 to-transparent"
+              />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-ink-subtle">
@@ -335,12 +348,15 @@ export function RecommendationResult({
                   <p className="text-[11px] text-ink-subtle">
                     {includeTaxSavings ? "월 실질 순혜택 (절세 포함)" : "월 순혜택 (연회비 차감)"}
                   </p>
-                  <p className="text-lg font-bold text-ink">
-                    {formatWon(
-                      includeTaxSavings && topTaxEvaluation
-                        ? topTaxEvaluation.combinedMonthlyNetBenefit
-                        : top.netMonthlyBenefit,
-                    )}
+                  <p className="num text-lg font-bold text-ink">
+                    <AnimatedNumber
+                      value={
+                        includeTaxSavings && topTaxEvaluation
+                          ? topTaxEvaluation.combinedMonthlyNetBenefit
+                          : top.netMonthlyBenefit
+                      }
+                      format={formatWon}
+                    />
                   </p>
                 </div>
                 <div>
@@ -364,7 +380,7 @@ export function RecommendationResult({
                   </div>
                 )}
               </div>
-            </div>
+            </m.div>
           ) : (
             <div
               data-testid="no-eligible-card"

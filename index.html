@@ -34,10 +34,38 @@
     <meta property="og:image:alt" content="카드 혜택 트래커 - 카드 갤러리와 추천 결과 화면" />
     <meta name="twitter:card" content="summary_large_image" />
     <!-- FOUC 방지 초기 테마 적용 스크립트 (CSP hash 동기화 유지) -->
+    <!-- 첫 로딩 화면: 앱 스크립트가 실행되기 전까지만 보이고, React가 그리기 시작하면 사라집니다. -->
+    <style>
+      html { background: oklch(0.972 0.004 160); }
+      html.dark { background: oklch(0.178 0.009 160); }
+      .app-splash { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: oklch(0.29 0.011 160); font: 600 15px/1.4 "Pretendard Variable", Pretendard, system-ui, sans-serif; animation: splash-in 0.4s ease-out 0.15s both; }
+      html.dark .app-splash { color: oklch(0.912 0.007 160); }
+      .app-splash svg { width: 56px; height: 56px; animation: splash-float 1.8s ease-in-out infinite; }
+      .app-splash path { stroke-dasharray: 34; animation: splash-draw 1.8s ease-in-out infinite; }
+      .app-splash-bar { width: 120px; height: 3px; overflow: hidden; border-radius: 999px; background: oklch(0.912 0.007 160); }
+      html.dark .app-splash-bar { background: oklch(0.29 0.011 160); }
+      .app-splash-bar span { display: block; width: 40%; height: 100%; border-radius: 999px; background: #24744d; animation: splash-bar 1.2s ease-in-out infinite; }
+      @keyframes splash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+      @keyframes splash-float { 50% { transform: translateY(-4px); } }
+      @keyframes splash-draw { from { stroke-dashoffset: 34; } 60%, to { stroke-dashoffset: 0; } }
+      @keyframes splash-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { .app-splash, .app-splash * { animation: none !important; } }
+    </style>
     <script>(function(){try{var s=localStorage.getItem('theme-mode'),d=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;if(s==='dark'||((!s||s==='system')&&d)){document.documentElement.classList.add('dark');document.documentElement.setAttribute('data-theme','dark');}else{document.documentElement.classList.remove('dark');document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();</script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="app-splash" role="status" aria-label="카드 혜택 트래커를 불러오는 중입니다">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect width="64" height="64" rx="14" fill="#24744d" />
+          <rect x="9" y="17" width="46" height="30" rx="5" fill="#ffffff" />
+          <rect x="14" y="23" width="10" height="8" rx="1.8" fill="#efa831" />
+          <path d="M30 39.5 L37 33 L42 37 L50 27.5" fill="none" stroke="#24744d" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>카드 혜택 트래커</span>
+        <div class="app-splash-bar"><span></span></div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
     <!-- 검은망고 등록 서비스 배지 (모바일에서는 하단 고정 탭바 높이만큼 여백 확보) -->
     <footer class="no-print flex justify-center bg-paper px-4 pt-2 pb-[calc(var(--tabbar-h)+1.5rem)] sm:pb-10">

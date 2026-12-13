@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { X } from "lucide-react";
+import * as m from "motion/react-m";
+import { AnimatePresence } from "motion/react";
 import type { CatalogEntry } from "@/types/catalog";
 import { MAX_COMPARE_COUNT } from "@/features/gallery/useCardComparison";
 
@@ -21,7 +23,13 @@ function MiniCardThumbnail({
   const showImage = card.imageUrl && !imgError;
 
   return (
-    <div className="flex shrink-0 items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pl-1.5 pr-1">
+    <m.div
+      initial={{ opacity: 0, scale: 0.85 }}
+      animate={{ opacity: 1, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.85 }}
+      transition={{ type: "spring", stiffness: 500, damping: 32 }}
+      className="flex shrink-0 items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pl-1.5 pr-1"
+    >
       <div className="flex h-8 w-12 shrink-0 items-center justify-center rounded bg-sunken p-0.5">
         {showImage ? (
           <img
@@ -45,23 +53,29 @@ function MiniCardThumbnail({
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
-    </div>
+    </m.div>
   );
 }
 
-export function CardComparisonDrawer({
-  selectedCards,
-  onRemoveCard,
-  onClear,
-  onOpenModal,
-}: CardComparisonDrawerProps) {
-  if (selectedCards.length === 0) return null;
+/** 비교함: 카드를 담으면 화면 아래에서 올라오고, 모두 비우면 내려갑니다. */
+export function CardComparisonDrawer(props: CardComparisonDrawerProps) {
+  return (
+    <AnimatePresence>
+      {props.selectedCards.length > 0 && <DrawerPanel key="compare-drawer" {...props} />}
+    </AnimatePresence>
+  );
+}
 
+function DrawerPanel({ selectedCards, onRemoveCard, onClear, onOpenModal }: CardComparisonDrawerProps) {
   const emptySlotsCount = Math.max(0, MAX_COMPARE_COUNT - selectedCards.length);
   const canCompare = selectedCards.length >= 2;
 
   return (
-    <aside
+    <m.aside
+      initial={{ y: "110%" }}
+      animate={{ y: 0 }}
+      exit={{ y: "110%" }}
+      transition={{ type: "spring", stiffness: 420, damping: 38 }}
       aria-label="카드 비교 서랍"
       aria-live="polite"
       className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-40 border-t border-line bg-paper/95 px-4 py-3 shadow-[0_-6px_20px_rgb(0_0_0/0.08)] backdrop-blur-md sm:px-6"
@@ -77,9 +91,11 @@ export function CardComparisonDrawer({
         </div>
 
         <div className="flex flex-1 items-center gap-2 relative overflow-x-auto">
-          {selectedCards.map((card) => (
-            <MiniCardThumbnail key={card.sourceId} card={card} onRemove={onRemoveCard} />
-          ))}
+          <AnimatePresence initial={false}>
+            {selectedCards.map((card) => (
+              <MiniCardThumbnail key={card.sourceId} card={card} onRemove={onRemoveCard} />
+            ))}
+          </AnimatePresence>
           {Array.from({ length: emptySlotsCount }).map((_, idx) => (
             <div
               key={`empty-slot-${idx}`}
@@ -109,6 +125,6 @@ export function CardComparisonDrawer({
           </button>
         </div>
       </div>
-    </aside>
+    </m.aside>
   );
 }

@@ -247,7 +247,7 @@ export function SpendingPresetSelector({
           aria-modal="true"
           aria-labelledby={titleId}
           aria-describedby={descId}
-          className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-none bg-transparent p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 m-0 flex h-full w-full max-h-none max-w-none items-center justify-center border-none bg-transparent p-4 animate-[fadeIn_0.15s_ease-out]"
         >
           <button
             type="button"
@@ -257,7 +257,7 @@ export function SpendingPresetSelector({
             onClick={handleCloseModal}
             className="fixed inset-0 h-full w-full bg-slate-900/60 backdrop-blur-xs -z-10 cursor-default border-none"
           />
-          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl dark:text-slate-100 animate-in zoom-in-95 duration-150">
+          <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-2xl dark:text-slate-100 animate-[popIn_0.18s_ease-out]">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2 text-mark-ink">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-mark-soft">

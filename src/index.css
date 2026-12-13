@@ -318,6 +318,43 @@
   }
 }
 
+/* 로딩 자리 표시: 왼쪽에서 오른쪽으로 빛이 지나갑니다 */
+.skeleton {
+  background: linear-gradient(90deg, var(--sunken) 30%, var(--line) 50%, var(--sunken) 70%);
+  background-size: 300% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+/* 문서를 훑어 읽는 듯한 줄 */
+@keyframes scan {
+  0%,
+  100% {
+    top: 15%;
+  }
+  50% {
+    top: 80%;
+  }
+}
+
+/* 끝을 알 수 없는 작업의 진행 막대 */
+@keyframes indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
 @keyframes popIn {
   from {
     opacity: 0;
