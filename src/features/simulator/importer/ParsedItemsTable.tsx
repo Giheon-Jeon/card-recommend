@@ -101,7 +101,7 @@ export function ParsedItemsTable({
   };
 
   return (
-    <div className="mt-6 border-t border-line pt-5 animate-fadeIn">
+    <div className="mt-6 border-t border-line pt-5 animate-[fadeIn_0.25s_ease-out]">
       <div className="mb-3 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-1">
         <h3 className="text-sm font-bold text-ink">지출 파싱 결과 미리보기 ({totalCount}건)</h3>
         <span className="text-xs text-ink-subtle">
