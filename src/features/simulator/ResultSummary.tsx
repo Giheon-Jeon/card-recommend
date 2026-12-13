@@ -2,6 +2,8 @@ import { ChevronDown } from "lucide-react";
 import type { CardEvaluation } from "@/types/recommendation";
 import { formatWon } from "@/lib/format";
 import { findCatalogEntryByCardId } from "@/lib/catalog/loadCatalog";
+import * as m from "motion/react-m";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 
 interface ResultSummaryProps {
   ranked: CardEvaluation[];
@@ -49,7 +51,13 @@ export function ResultSummary({ ranked, monthlySpend, detailsId }: ResultSummary
           </div>
         ) : (
           <>
-            <div className="flex items-center gap-3">
+            {/* 1위가 바뀌면 새 카드가 살짝 떠오르며 바뀝니다 */}
+            <m.div
+              key={top.card.id}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="flex items-center gap-3"
+            >
               <div className="flex h-12 w-[76px] shrink-0 items-center justify-center rounded-md bg-sunken p-1">
                 {topEntry?.imageUrl ? (
                   <img src={topEntry.imageUrl} alt="" className="h-full w-auto object-contain" />
@@ -64,12 +72,12 @@ export function ResultSummary({ ranked, monthlySpend, detailsId }: ResultSummary
                 </p>
                 <p className="truncate text-[15px] font-semibold text-ink">{top.card.name}</p>
               </div>
-            </div>
+            </m.div>
 
             <div>
               <p className="text-[13px] text-ink-subtle">월 순혜택</p>
               <p className={`num text-[44px] leading-none font-bold tracking-tight ${netTone(top.netMonthlyBenefit)}`}>
-                {signedWon(top.netMonthlyBenefit)}
+                <AnimatedNumber value={top.netMonthlyBenefit} format={signedWon} />
               </p>
               <p className="num mt-2 text-[13px] text-ink-muted">
                 혜택 {formatWon(top.totalMonthlyBenefit)} − 연회비 월 {formatWon(top.card.annualFee / 12)}
@@ -120,9 +128,11 @@ export function ResultSummary({ ranked, monthlySpend, detailsId }: ResultSummary
             <span className="flex shrink-0 items-center gap-2">
               <span className="text-right">
                 <span className="block text-[12px] text-ink-subtle">월 순혜택</span>
-                <span className={`num block text-lg leading-tight font-bold ${netTone(top.netMonthlyBenefit)}`}>
-                  {signedWon(top.netMonthlyBenefit)}
-                </span>
+                <AnimatedNumber
+                  value={top.netMonthlyBenefit}
+                  format={signedWon}
+                  className={`num block text-lg leading-tight font-bold ${netTone(top.netMonthlyBenefit)}`}
+                />
               </span>
               <ChevronDown className="h-5 w-5 text-ink-subtle" aria-hidden="true" />
             </span>

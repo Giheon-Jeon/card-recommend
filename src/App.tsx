@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
+import * as m from "motion/react-m";
 import { LayoutGrid, WalletCards, Calculator, Keyboard, type LucideIcon } from "lucide-react";
 import { useMyCards } from "@/lib/my-cards/myCards";
 import { CatalogGallery } from "@/features/gallery/CatalogGallery";
@@ -8,6 +9,8 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
+import { MotionProvider } from "@/components/motion/MotionProvider";
+import { LoadingSkeleton } from "@/components/motion/LoadingSkeleton";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useToast } from "@/contexts/useToast";
 import type { ConsumedShareLink } from "@/lib/share/shareLink";
@@ -19,12 +22,26 @@ const SimulatorPage = lazy(() =>
   import("@/features/simulator/SimulatorPage").then((m) => ({ default: m.SimulatorPage })),
 );
 
-function TabLoadingFallback() {
+/** 내 카드 개수 배지. 개수가 바뀌면 살짝 튀어 올라 담긴 것을 알려줍니다. */
+function CountBadge({ count }: { count: number }) {
+  // 개수가 바뀔 때마다 bump를 올려 배지를 새로 그리면서 커졌다 돌아오게 합니다. (처음 그릴 때는 그대로)
+  const [prevCount, setPrevCount] = useState(count);
+  const [bump, setBump] = useState(0);
+  if (prevCount !== count) {
+    setPrevCount(count);
+    setBump((n) => n + 1);
+  }
+
   return (
-    <div className="flex flex-col items-center justify-center py-24 gap-3 text-center">
-      <div className="h-7 w-7 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-      <p className="text-sm text-ink-subtle">화면을 불러오는 중입니다</p>
-    </div>
+    <m.span
+      key={bump}
+      initial={bump === 0 ? false : { scale: 1.4 }}
+      animate={{ scale: 1 }}
+      transition={{ type: "spring", stiffness: 500, damping: 15 }}
+      className="num inline-block rounded-full bg-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted sm:text-[11px]"
+    >
+      {count}
+    </m.span>
   );
 }
 
@@ -142,16 +159,13 @@ function AppContent({ initialShare }: AppProps) {
                   <Icon className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" strokeWidth={isActive ? 2.4 : 2} />
                   <span className="flex items-center gap-1.5">
                     {t.label}
-                    {t.id === "myCards" && myCards.ids.length > 0 && (
-                      <span className="num rounded-full bg-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted sm:text-[11px]">
-                        {myCards.ids.length}
-                      </span>
-                    )}
+                    {t.id === "myCards" && myCards.ids.length > 0 && <CountBadge count={myCards.ids.length} />}
                   </span>
+                  {/* 선택 표시줄: 고른 탭에서 가운데부터 양옆으로 펼쳐집니다 */}
                   <span
                     aria-hidden="true"
-                    className={`absolute inset-x-6 top-0 h-0.5 rounded-full sm:inset-x-3 sm:top-auto sm:bottom-0 ${
-                      isActive ? "bg-accent" : "bg-transparent"
+                    className={`absolute inset-x-6 top-0 h-0.5 rounded-full bg-accent transition-transform duration-300 ease-out sm:inset-x-3 sm:top-auto sm:bottom-0 ${
+                      isActive ? "scale-x-100" : "scale-x-0"
                     }`}
                   />
                 </button>
@@ -177,20 +191,23 @@ function AppContent({ initialShare }: AppProps) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-8 sm:px-6 sm:pt-8 sm:pb-12">
-        <Suspense fallback={<TabLoadingFallback />}>
-          {tab === "gallery" && <CatalogGallery myCards={myCards} initialCompareIds={initialShare?.compare} />}
-          {tab === "myCards" && <MyCardsPage myCards={myCards} />}
-          {tab === "simulator" && (
-            <SimulatorPage
-              myCards={myCards}
-              onGoToGallery={() => setTab("gallery")}
-              sharedSpending={
-                initialShare?.spending
-                  ? { ratioOnly: Boolean(initialShare.ratioOnly), hasBackup: initialShare.hasSpendingBackup }
-                  : null
-              }
-            />
-          )}
+        <Suspense fallback={<LoadingSkeleton />}>
+          {/* 탭 전환 시 살짝 페이드. 하단 고정 요소의 기준이 바뀌지 않도록 이동(transform) 없이 투명도만 씁니다. */}
+          <m.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+            {tab === "gallery" && <CatalogGallery myCards={myCards} initialCompareIds={initialShare?.compare} />}
+            {tab === "myCards" && <MyCardsPage myCards={myCards} />}
+            {tab === "simulator" && (
+              <SimulatorPage
+                myCards={myCards}
+                onGoToGallery={() => setTab("gallery")}
+                sharedSpending={
+                  initialShare?.spending
+                    ? { ratioOnly: Boolean(initialShare.ratioOnly), hasBackup: initialShare.hasSpendingBackup }
+                    : null
+                }
+              />
+            )}
+          </m.div>
         </Suspense>
       </main>
 
@@ -207,7 +224,9 @@ export default function App({ initialShare = null }: AppProps = {}) {
     <ThemeProvider>
       <ToastProvider>
         <GeminiApiKeyProvider>
-          <AppContent initialShare={initialShare} />
+          <MotionProvider>
+            <AppContent initialShare={initialShare} />
+          </MotionProvider>
         </GeminiApiKeyProvider>
       </ToastProvider>
     </ThemeProvider>

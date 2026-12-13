@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { formatWon } from "@/lib/format";
+import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { getCategoryLabel } from "@/lib/catalog/loadCatalog";
 import type { Category } from "@/types/card";
 import type { PortfolioResult, PortfolioRecommendation, PortfolioSize } from "@/types/portfolio";
@@ -201,8 +202,8 @@ export function PortfolioRecommendationView({
                   </span>
                 )}
               </div>
-              <p className="text-2xl sm:text-3xl font-bold tracking-tight">
-                {formatWon(activePortfolio.netMonthlyBenefit)}
+              <p className="num text-2xl sm:text-3xl font-bold tracking-tight">
+                <AnimatedNumber value={activePortfolio.netMonthlyBenefit} format={formatWon} />
                 <span className="text-sm font-normal text-ink-subtle ml-1.5">/ 월</span>
               </p>
               <p className="text-xs text-slate-300">
