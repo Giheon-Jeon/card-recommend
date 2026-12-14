@@ -366,6 +366,172 @@
   }
 }
 
+/* ───────────── 인터랙션 애니메이션 ─────────────
+ * 라이브러리 없이 CSS만 씁니다. transform·opacity만 움직여 브라우저가 레이아웃을 다시 계산하지 않고,
+ * 스크롤 연동 효과는 자바스크립트 없이 브라우저가 직접 처리합니다.
+ * "동작 줄이기" 설정에서는 위의 전역 규칙으로 시간 기반 애니메이션이 즉시 끝나고, 스크롤 효과는 아예 켜지지 않습니다. */
+:root {
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(var(--rise, 8px));
+  }
+}
+
+@keyframes bump {
+  from {
+    transform: scale(1.4);
+  }
+  60% {
+    transform: scale(0.92);
+  }
+}
+
+@keyframes iconPop {
+  from {
+    transform: scale(0) rotate(-90deg);
+  }
+  70% {
+    transform: scale(1.15) rotate(0deg);
+  }
+}
+
+/* 상세 창: 누른 카드 위치(--from-x/y)와 크기(--from-scale)에서 제자리로 */
+@keyframes openFrom {
+  from {
+    opacity: 0;
+    transform: translate(var(--from-x, 0px), var(--from-y, 8px)) scale(var(--from-scale, 0.96));
+  }
+}
+
+@keyframes slideUpIn {
+  from {
+    transform: translateY(110%);
+  }
+}
+
+@keyframes slideDownOut {
+  to {
+    transform: translateY(110%);
+  }
+}
+
+@keyframes sheen {
+  from {
+    transform: translateX(-120%) skewX(-12deg);
+  }
+  to {
+    transform: translateX(220%) skewX(-12deg);
+  }
+}
+
+.anim-fade-in {
+  animation: fadeIn 0.2s ease-out;
+}
+.anim-rise-in {
+  animation: riseIn 0.35s var(--ease-out-expo) both;
+}
+.anim-pop-in {
+  animation: popIn 0.25s var(--ease-out-expo);
+}
+.anim-bump {
+  animation: bump 0.4s var(--ease-out-expo);
+}
+.anim-icon-pop {
+  animation: iconPop 0.35s var(--ease-out-expo);
+}
+.anim-icon-pop-reverse {
+  animation: iconPop 0.35s var(--ease-out-expo) reverse;
+}
+.anim-open-from {
+  animation: openFrom 0.36s var(--ease-out-expo);
+}
+.anim-drawer-in {
+  animation: slideUpIn 0.35s var(--ease-out-expo);
+}
+.anim-drawer-out {
+  animation: slideDownOut 0.22s ease-in forwards;
+}
+.anim-sheen {
+  animation: sheen 1.1s ease-in-out 0.25s both;
+}
+
+/* 카드가 처음 화면에 들어올 때 한 번 떠오릅니다 (src/features/gallery/revealOnScroll.ts).
+ * 같은 줄의 카드가 왼쪽부터 차례로 떠오르도록 순서(nth-child)마다 조금씩 늦춥니다.
+ * 애니메이션은 한 번 끝나면 멈추므로 스크롤 중에는 비용이 들지 않습니다. */
+.reveal-on-scroll:not([data-revealed]) {
+  opacity: 0;
+}
+/* backwards: 지연 시간 동안만 시작 상태를 유지하고, 끝나면 애니메이션이 완전히 빠집니다 */
+.reveal-on-scroll[data-revealed] {
+  animation: riseIn18 0.45s var(--ease-out-expo) backwards;
+}
+.reveal-on-scroll[data-revealed]:nth-child(4n + 2) {
+  animation-delay: 60ms;
+}
+.reveal-on-scroll[data-revealed]:nth-child(4n + 3) {
+  animation-delay: 120ms;
+}
+.reveal-on-scroll[data-revealed]:nth-child(4n) {
+  animation-delay: 180ms;
+}
+
+/* 끝 값을 명시해야 브라우저가 이 애니메이션을 메인 스레드 없이 합성 단계에서 처리합니다 */
+@keyframes riseIn18 {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media print {
+  .reveal-on-scroll {
+    opacity: 1 !important;
+    animation: none !important;
+  }
+}
+
+/* 카드 이미지 기울기·광택: 마우스가 올라간 카드에만 data-tilting이 붙고 --tilt-*, --glare-* 값이 바뀝니다.
+ * 평소에는 transform이 없어 카드마다 합성 레이어가 생기지 않습니다. */
+.tilt-card {
+  transition: transform 0.4s var(--ease-out-expo);
+}
+[data-tilting] .tilt-card {
+  transform: perspective(700px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition-duration: 0.12s;
+}
+.tilt-glare {
+  opacity: 0;
+  transition: opacity 0.3s ease-out;
+}
+[data-tilting] .tilt-glare {
+  opacity: 1;
+  background: radial-gradient(
+    circle at var(--glare-x, 50%) var(--glare-y, 50%),
+    rgb(255 255 255 / 0.45),
+    transparent 60%
+  );
+}
+
+/* 1위 대비 순혜택 막대: 처음 그려질 때 0에서 채워지고, 값이 바뀌면 부드럽게 늘고 줄어듭니다. */
+.ratio-bar {
+  transform-origin: left;
+  transform: scaleX(var(--ratio, 0));
+  transition: transform 0.6s var(--ease-out-expo);
+}
+@starting-style {
+  .ratio-bar {
+    transform: scaleX(0);
+  }
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-neutral-300) transparent;

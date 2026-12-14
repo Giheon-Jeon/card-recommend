@@ -2,7 +2,6 @@ import { ChevronDown } from "lucide-react";
 import type { CardEvaluation } from "@/types/recommendation";
 import { formatWon } from "@/lib/format";
 import { findCatalogEntryByCardId } from "@/lib/catalog/loadCatalog";
-import * as m from "motion/react-m";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 
 interface ResultSummaryProps {
@@ -52,12 +51,7 @@ export function ResultSummary({ ranked, monthlySpend, detailsId }: ResultSummary
         ) : (
           <>
             {/* 1위가 바뀌면 새 카드가 살짝 떠오르며 바뀝니다 */}
-            <m.div
-              key={top.card.id}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-3"
-            >
+            <div key={top.card.id} className="anim-rise-in flex items-center gap-3">
               <div className="flex h-12 w-[76px] shrink-0 items-center justify-center rounded-md bg-sunken p-1">
                 {topEntry?.imageUrl ? (
                   <img src={topEntry.imageUrl} alt="" className="h-full w-auto object-contain" />
@@ -72,7 +66,7 @@ export function ResultSummary({ ranked, monthlySpend, detailsId }: ResultSummary
                 </p>
                 <p className="truncate text-[15px] font-semibold text-ink">{top.card.name}</p>
               </div>
-            </m.div>
+            </div>
 
             <div>
               <p className="text-[13px] text-ink-subtle">월 순혜택</p>

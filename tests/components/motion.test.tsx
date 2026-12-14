@@ -1,14 +1,16 @@
 import fs from "node:fs";
 import path from "node:path";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { LoadingSkeleton } from "@/components/motion/LoadingSkeleton";
-import { MotionProvider } from "@/components/motion/MotionProvider";
 import { CatalogCardTile } from "@/features/gallery/CatalogCardTile";
 import { CardComparisonDrawer } from "@/features/gallery/CardComparisonDrawer";
 import { catalogCards } from "@/lib/catalog/loadCatalog";
 import { formatWon } from "@/lib/format";
+import * as reducedMotion from "@/lib/reducedMotion";
+import { useTiltDelegation } from "@/features/gallery/useTiltDelegation";
+import { revealOnScroll } from "@/features/gallery/revealOnScroll";
 
 const entry = catalogCards[0];
 
@@ -44,13 +46,13 @@ describe("첫 로딩 화면 (index.html)", () => {
 });
 
 describe("CatalogCardTile", () => {
+  const renderTile = (inMyCards: boolean, onSelect = vi.fn()) => (
+    <CatalogCardTile entry={entry} onSelect={onSelect} inMyCards={inMyCards} onToggleMyCards={() => {}} />
+  );
+
   it("카드를 누르면 상세 창이 커질 위치(카드의 화면 좌표)를 함께 넘긴다", () => {
     const onSelect = vi.fn();
-    render(
-      <MotionProvider>
-        <CatalogCardTile entry={entry} onSelect={onSelect} inMyCards={false} onToggleMyCards={() => {}} />
-      </MotionProvider>,
-    );
+    render(renderTile(false, onSelect));
     fireEvent.click(screen.getByRole("button", { name: `${entry.name} 상세 정보 보기` }));
     expect(onSelect).toHaveBeenCalledWith(
       entry,
@@ -58,40 +60,133 @@ describe("CatalogCardTile", () => {
     );
   });
 
-  it("담기 상태에 따라 버튼 글자와 눌림 상태가 바뀐다", () => {
-    const { rerender } = render(
-      <MotionProvider>
-        <CatalogCardTile entry={entry} onSelect={() => {}} inMyCards={false} onToggleMyCards={() => {}} />
-      </MotionProvider>,
-    );
+  it("스크롤 등장 효과와 기울기 영역 표시가 붙어 있다", () => {
+    const { container } = render(renderTile(false));
+    expect(container.querySelector("article")).toHaveClass("reveal-on-scroll");
+    expect(container.querySelector("[data-tilt]")).not.toBeNull();
+  });
+
+  it("담기 상태가 바뀔 때만 아이콘이 튀어나오고, 처음 그릴 때는 그대로다", () => {
+    const { rerender, container } = render(renderTile(false));
+    expect(container.querySelector(".anim-icon-pop")).toBeNull();
     expect(screen.getByRole("button", { name: `${entry.name} 내 카드에 추가` })).toHaveTextContent("담기");
 
-    rerender(
-      <MotionProvider>
-        <CatalogCardTile entry={entry} onSelect={() => {}} inMyCards onToggleMyCards={() => {}} />
-      </MotionProvider>,
-    );
+    rerender(renderTile(true));
     const button = screen.getByRole("button", { name: `${entry.name} 내 카드에서 제거` });
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(button).toHaveTextContent("담음");
+    expect(container.querySelector(".anim-icon-pop")).not.toBeNull();
   });
 });
 
 describe("CardComparisonDrawer", () => {
-  it("카드를 담으면 나타나고, 모두 비우면 사라진다", async () => {
-    const props = { onRemoveCard: () => {}, onClear: () => {}, onOpenModal: () => {} };
-    const { rerender } = render(
-      <MotionProvider>
-        <CardComparisonDrawer selectedCards={[entry]} {...props} />
-      </MotionProvider>,
-    );
-    expect(screen.getByRole("complementary", { name: "카드 비교 서랍" })).toBeInTheDocument();
+  const props = { onRemoveCard: () => {}, onClear: () => {}, onOpenModal: () => {} };
+  const drawer = () => screen.queryByRole("complementary", { name: "카드 비교 서랍" });
 
-    rerender(
-      <MotionProvider>
-        <CardComparisonDrawer selectedCards={[]} {...props} />
-      </MotionProvider>,
+  it("카드를 담으면 나타나고, 동작 줄이기 설정에서는 비우는 즉시 사라진다", () => {
+    const { rerender } = render(<CardComparisonDrawer selectedCards={[entry]} {...props} />);
+    expect(drawer()).toHaveClass("anim-drawer-in");
+
+    rerender(<CardComparisonDrawer selectedCards={[]} {...props} />);
+    expect(drawer()).toBeNull();
+  });
+
+  it("애니메이션을 켜면 내려가는 동안 마지막 카드를 보여주고 조작을 막은 뒤 사라진다", () => {
+    vi.useFakeTimers();
+    const spy = vi.spyOn(reducedMotion, "prefersReducedMotion").mockReturnValue(false);
+    try {
+      const { rerender } = render(<CardComparisonDrawer selectedCards={[entry]} {...props} />);
+      rerender(<CardComparisonDrawer selectedCards={[]} {...props} />);
+
+      expect(drawer()).toHaveClass("anim-drawer-out");
+      expect(drawer()).toHaveAttribute("inert");
+      expect(drawer()).toHaveTextContent(entry.name);
+
+      act(() => vi.advanceTimersByTime(300));
+      expect(drawer()).toBeNull();
+    } finally {
+      spy.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("useTiltDelegation", () => {
+  function TiltList() {
+    const tilt = useTiltDelegation();
+    return (
+      <div data-testid="list" onPointerMove={tilt.onPointerMove} onPointerLeave={tilt.onPointerLeave}>
+        <div data-tilt data-testid="tray">
+          <span data-testid="inner" />
+        </div>
+      </div>
     );
-    await waitFor(() => expect(screen.queryByRole("complementary", { name: "카드 비교 서랍" })).toBeNull());
+  }
+
+  it("마우스가 올라간 카드에만 기울기 값을 쓰고, 벗어나면 되돌린다", async () => {
+    const spy = vi.spyOn(reducedMotion, "prefersReducedMotion").mockReturnValue(false);
+    try {
+      render(<TiltList />);
+      const tray = screen.getByTestId("tray");
+      fireEvent.pointerMove(screen.getByTestId("inner"), { pointerType: "mouse", clientX: 10, clientY: 10 });
+      await waitFor(() => expect(tray).toHaveAttribute("data-tilting"));
+      expect(tray.style.getPropertyValue("--tilt-x")).toMatch(/deg$/);
+
+      fireEvent.pointerLeave(screen.getByTestId("list"));
+      expect(tray).not.toHaveAttribute("data-tilting");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("터치 입력과 동작 줄이기 설정에서는 기울지 않는다", async () => {
+    render(<TiltList />);
+    const tray = screen.getByTestId("tray");
+    fireEvent.pointerMove(screen.getByTestId("inner"), { pointerType: "mouse" });
+    fireEvent.pointerMove(screen.getByTestId("inner"), { pointerType: "touch" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(tray).not.toHaveAttribute("data-tilting");
+  });
+});
+
+describe("revealOnScroll", () => {
+  it("동작 줄이기 설정에서는 감시 없이 곧바로 보이게 한다", () => {
+    const el = document.createElement("article");
+    revealOnScroll(el);
+    expect(el).toHaveAttribute("data-revealed");
+  });
+
+  it("애니메이션을 켜면 화면에 들어올 때까지 기다렸다가 표시하고, 떼어내면 감시를 끝낸다", () => {
+    const spy = vi.spyOn(reducedMotion, "prefersReducedMotion").mockReturnValue(false);
+    const observe = vi.fn();
+    const unobserve = vi.fn();
+    let callback: IntersectionObserverCallback = () => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(cb: IntersectionObserverCallback) {
+          callback = cb;
+        }
+        observe = observe;
+        unobserve = unobserve;
+        disconnect() {}
+      },
+    );
+    try {
+      const el = document.createElement("article");
+      const cleanup = revealOnScroll(el);
+      expect(observe).toHaveBeenCalledWith(el);
+      expect(el).not.toHaveAttribute("data-revealed");
+
+      callback([{ isIntersecting: true, target: el } as unknown as IntersectionObserverEntry], {} as IntersectionObserver);
+      expect(el).toHaveAttribute("data-revealed");
+      expect(unobserve).toHaveBeenCalledWith(el);
+
+      cleanup?.();
+      expect(unobserve).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });

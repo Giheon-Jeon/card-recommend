@@ -13,6 +13,7 @@ import { CardComparisonDrawer } from "@/features/gallery/CardComparisonDrawer";
 import { CardComparisonModal } from "@/features/gallery/CardComparisonModal";
 import { AdvancedFilterPanel, ActiveFilterChips } from "@/features/gallery/AdvancedFilterPanel";
 import { useCardComparison } from "@/features/gallery/useCardComparison";
+import { useTiltDelegation } from "@/features/gallery/useTiltDelegation";
 import { countAdvancedFilters, INITIAL_GALLERY_FILTERS, type GalleryFilters } from "@/features/gallery/galleryFilters";
 
 const PAGE_SIZE = 20;
@@ -43,6 +44,7 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
       .filter((entry): entry is CatalogEntry => Boolean(entry)),
   );
   const comparison = useCardComparison(initialCompareCards);
+  const tilt = useTiltDelegation();
   // 카드 타일은 memo로 감싸져 있으므로, 검색어 입력마다 모든 타일이 다시 그려지지 않도록 핸들러를 고정합니다.
   const { toggle: toggleMyCardId } = myCards;
   const toggleMyCard = useCallback((entry: CatalogEntry) => toggleMyCardId(entry.sourceId), [toggleMyCardId]);
@@ -233,12 +235,16 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((entry, index) => (
+          {/* 카드 이미지 기울기는 카드마다가 아니라 목록 전체에서 한 번만 감시합니다 */}
+          <div
+            onPointerMove={tilt.onPointerMove}
+            onPointerLeave={tilt.onPointerLeave}
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4"
+          >
+            {visible.map((entry) => (
               <CatalogCardTile
                 key={entry.sourceId}
                 entry={entry}
-                index={index}
                 onSelect={handleSelect}
                 inMyCards={myCards.has(entry.sourceId)}
                 onToggleMyCards={toggleMyCard}

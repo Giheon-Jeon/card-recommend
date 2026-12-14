@@ -1,5 +1,4 @@
 import { useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
-import * as m from "motion/react-m";
 import { LayoutGrid, WalletCards, Calculator, Keyboard, type LucideIcon } from "lucide-react";
 import { useMyCards } from "@/lib/my-cards/myCards";
 import { CatalogGallery } from "@/features/gallery/CatalogGallery";
@@ -9,7 +8,6 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
 import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
-import { MotionProvider } from "@/components/motion/MotionProvider";
 import { LoadingSkeleton } from "@/components/motion/LoadingSkeleton";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useToast } from "@/contexts/useToast";
@@ -33,15 +31,12 @@ function CountBadge({ count }: { count: number }) {
   }
 
   return (
-    <m.span
+    <span
       key={bump}
-      initial={bump === 0 ? false : { scale: 1.4 }}
-      animate={{ scale: 1 }}
-      transition={{ type: "spring", stiffness: 500, damping: 15 }}
-      className="num inline-block rounded-full bg-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted sm:text-[11px]"
+      className={`${bump > 0 ? "anim-bump" : ""} num inline-block rounded-full bg-sunken px-1.5 py-px text-[10px] font-bold text-ink-muted sm:text-[11px]`}
     >
       {count}
-    </m.span>
+    </span>
   );
 }
 
@@ -193,7 +188,7 @@ function AppContent({ initialShare }: AppProps) {
       <main className="mx-auto max-w-6xl px-4 pt-6 pb-8 sm:px-6 sm:pt-8 sm:pb-12">
         <Suspense fallback={<LoadingSkeleton />}>
           {/* 탭 전환 시 살짝 페이드. 하단 고정 요소의 기준이 바뀌지 않도록 이동(transform) 없이 투명도만 씁니다. */}
-          <m.div key={tab} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+          <div key={tab} className="anim-fade-in">
             {tab === "gallery" && <CatalogGallery myCards={myCards} initialCompareIds={initialShare?.compare} />}
             {tab === "myCards" && <MyCardsPage myCards={myCards} />}
             {tab === "simulator" && (
@@ -207,7 +202,7 @@ function AppContent({ initialShare }: AppProps) {
                 }
               />
             )}
-          </m.div>
+          </div>
         </Suspense>
       </main>
 
@@ -224,9 +219,7 @@ export default function App({ initialShare = null }: AppProps = {}) {
     <ThemeProvider>
       <ToastProvider>
         <GeminiApiKeyProvider>
-          <MotionProvider>
-            <AppContent initialShare={initialShare} />
-          </MotionProvider>
+          <AppContent initialShare={initialShare} />
         </GeminiApiKeyProvider>
       </ToastProvider>
     </ThemeProvider>

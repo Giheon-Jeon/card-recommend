@@ -1,5 +1,4 @@
-import { useRef, useState } from "react";
-import * as m from "motion/react-m";
+import { useRef, useState, type CSSProperties } from "react";
 import type { CatalogEntry } from "@/types/catalog";
 import { BENEFIT_TYPE_LABELS, formatWon, formatRate } from "@/lib/format";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
@@ -18,15 +17,17 @@ interface CardDetailModalProps {
   originRect?: { x: number; y: number; width: number; height: number } | null;
 }
 
-/** 창이 처음 나타날 때의 위치·크기. 카드 위치를 알면 거기서, 모르면 제자리에서 살짝 커집니다. */
-function getOpeningState(origin: CardDetailModalProps["originRect"]) {
-  if (!origin || typeof window === "undefined") return { opacity: 0, scale: 0.96, y: 8 };
+/**
+ * 창이 처음 나타날 때의 위치·크기(.anim-open-from의 CSS 변수).
+ * 카드 위치를 알면 거기서, 모르면 제자리에서 살짝 커집니다.
+ */
+function getOpeningStyle(origin: CardDetailModalProps["originRect"]): CSSProperties | undefined {
+  if (!origin || typeof window === "undefined") return undefined;
   return {
-    opacity: 0,
-    scale: Math.min(0.8, Math.max(0.3, origin.width / 512)),
-    x: origin.x + origin.width / 2 - window.innerWidth / 2,
-    y: origin.y + origin.height / 2 - window.innerHeight / 2,
-  };
+    "--from-scale": Math.min(0.8, Math.max(0.3, origin.width / 512)),
+    "--from-x": `${Math.round(origin.x + origin.width / 2 - window.innerWidth / 2)}px`,
+    "--from-y": `${Math.round(origin.y + origin.height / 2 - window.innerHeight / 2)}px`,
+  } as CSSProperties;
 }
 
 export function CardDetailModal({
@@ -77,11 +78,9 @@ export function CardDetailModal({
         onClick={onClose}
         className="fixed inset-0 h-full w-full bg-slate-900/50 backdrop-blur-sm -z-10 cursor-default border-none"
       />
-      <m.div
-        initial={getOpeningState(originRect)}
-        animate={{ opacity: 1, scale: 1, x: 0, y: 0 }}
-        transition={{ type: "spring", stiffness: 380, damping: 32, mass: 0.8 }}
-        className="relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface dark:border dark:border-slate-800 shadow-2xl"
+      <div
+        style={getOpeningStyle(originRect)}
+        className="anim-open-from relative z-10 w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl bg-surface dark:border dark:border-slate-800 shadow-2xl"
       >
         <div className="relative flex items-center justify-center bg-sunken px-6 py-8">
           <button
@@ -334,7 +333,7 @@ export function CardDetailModal({
             </a>
           </div>
         </div>
-      </m.div>
+      </div>
     </dialog>
   );
 }
