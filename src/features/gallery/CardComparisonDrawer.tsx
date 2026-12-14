@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { X } from "lucide-react";
-import * as m from "motion/react-m";
-import { AnimatePresence } from "motion/react";
+import { usePresence } from "@/hooks/usePresence";
 import type { CatalogEntry } from "@/types/catalog";
 import { MAX_COMPARE_COUNT } from "@/features/gallery/useCardComparison";
 
@@ -23,12 +22,8 @@ function MiniCardThumbnail({
   const showImage = card.imageUrl && !imgError;
 
   return (
-    <m.div
-      initial={{ opacity: 0, scale: 0.85 }}
-      animate={{ opacity: 1, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.85 }}
-      transition={{ type: "spring", stiffness: 500, damping: 32 }}
-      className="flex shrink-0 items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pl-1.5 pr-1"
+    <div
+      className="anim-pop-in flex shrink-0 items-center gap-2 rounded-lg border border-line bg-surface py-1.5 pl-1.5 pr-1"
     >
       <div className="flex h-8 w-12 shrink-0 items-center justify-center rounded bg-sunken p-0.5">
         {showImage ? (
@@ -53,32 +48,35 @@ function MiniCardThumbnail({
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>
-    </m.div>
+    </div>
   );
 }
+
+const DRAWER_EXIT_MS = 220;
 
 /** 비교함: 카드를 담으면 화면 아래에서 올라오고, 모두 비우면 내려갑니다. */
-export function CardComparisonDrawer(props: CardComparisonDrawerProps) {
-  return (
-    <AnimatePresence>
-      {props.selectedCards.length > 0 && <DrawerPanel key="compare-drawer" {...props} />}
-    </AnimatePresence>
-  );
-}
+export function CardComparisonDrawer({
+  selectedCards: currentCards,
+  onRemoveCard,
+  onClear,
+  onOpenModal,
+}: CardComparisonDrawerProps) {
+  const { mounted, closing } = usePresence(currentCards.length > 0, DRAWER_EXIT_MS);
+  // 내려가는 동안에는 마지막으로 담겨 있던 카드를 그대로 보여줍니다.
+  const [lastCards, setLastCards] = useState(currentCards);
+  if (currentCards.length > 0 && currentCards !== lastCards) setLastCards(currentCards);
+  if (!mounted) return null;
 
-function DrawerPanel({ selectedCards, onRemoveCard, onClear, onOpenModal }: CardComparisonDrawerProps) {
+  const selectedCards = currentCards.length > 0 ? currentCards : lastCards;
   const emptySlotsCount = Math.max(0, MAX_COMPARE_COUNT - selectedCards.length);
   const canCompare = selectedCards.length >= 2;
 
   return (
-    <m.aside
-      initial={{ y: "110%" }}
-      animate={{ y: 0 }}
-      exit={{ y: "110%" }}
-      transition={{ type: "spring", stiffness: 420, damping: 38 }}
+    <aside
       aria-label="카드 비교 서랍"
       aria-live="polite"
-      className="fixed inset-x-0 bottom-[var(--tabbar-h)] z-40 border-t border-line bg-paper/95 px-4 py-3 shadow-[0_-6px_20px_rgb(0_0_0/0.08)] backdrop-blur-md sm:px-6"
+      inert={closing}
+      className={`${closing ? "anim-drawer-out" : "anim-drawer-in"} fixed inset-x-0 bottom-[var(--tabbar-h)] z-40 border-t border-line bg-paper/95 px-4 py-3 shadow-[0_-6px_20px_rgb(0_0_0/0.08)] backdrop-blur-md sm:px-6`}
     >
       <div className="mx-auto flex max-w-6xl flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-4">
         <div className="flex items-center justify-between gap-3 sm:w-44 sm:shrink-0 sm:flex-col sm:items-start sm:gap-0.5">
@@ -91,11 +89,9 @@ function DrawerPanel({ selectedCards, onRemoveCard, onClear, onOpenModal }: Card
         </div>
 
         <div className="flex flex-1 items-center gap-2 relative overflow-x-auto">
-          <AnimatePresence initial={false}>
-            {selectedCards.map((card) => (
-              <MiniCardThumbnail key={card.sourceId} card={card} onRemove={onRemoveCard} />
-            ))}
-          </AnimatePresence>
+          {selectedCards.map((card) => (
+            <MiniCardThumbnail key={card.sourceId} card={card} onRemove={onRemoveCard} />
+          ))}
           {Array.from({ length: emptySlotsCount }).map((_, idx) => (
             <div
               key={`empty-slot-${idx}`}
@@ -125,6 +121,6 @@ function DrawerPanel({ selectedCards, onRemoveCard, onClear, onOpenModal }: Card
           </button>
         </div>
       </div>
-    </m.aside>
+    </aside>
   );
 }

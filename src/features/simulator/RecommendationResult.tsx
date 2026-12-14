@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Printer } from "lucide-react";
 import { formatWon } from "@/lib/format";
-import * as m from "motion/react-m";
 import { AnimatedNumber } from "@/components/motion/AnimatedNumber";
 import { getCategoryLabel } from "@/lib/catalog/loadCatalog";
 import type { Category } from "@/types/card";
@@ -283,20 +282,15 @@ export function RecommendationResult({
       {activeTab === "single" ? (
         <>
           {top ? (
-            <m.div
+            <div
               key={top.card.id}
               data-testid="top-card-banner"
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="relative mb-6 flex flex-col gap-3 overflow-hidden rounded-xl border border-line bg-sunken p-5 text-ink"
+              className="anim-rise-in relative mb-6 flex flex-col gap-3 overflow-hidden rounded-xl border border-line bg-sunken p-5 text-ink"
             >
               {/* 1위 카드가 정해지면 금색 빛이 한 번 훑고 지나갑니다 */}
-              <m.span
+              <span
                 aria-hidden="true"
-                initial={{ x: "-120%" }}
-                animate={{ x: "220%" }}
-                transition={{ duration: 1.1, delay: 0.25, ease: "easeInOut" }}
-                className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-mark/25 to-transparent"
+                className="anim-sheen pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-mark/25 to-transparent"
               />
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
@@ -380,7 +374,7 @@ export function RecommendationResult({
                   </div>
                 )}
               </div>
-            </m.div>
+            </div>
           ) : (
             <div
               data-testid="no-eligible-card"

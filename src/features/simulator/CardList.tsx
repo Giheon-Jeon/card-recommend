@@ -1,6 +1,5 @@
-import { Fragment, useState } from "react";
+import { Fragment, useState, type CSSProperties } from "react";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
-import * as m from "motion/react-m";
 import { formatWon } from "@/lib/format";
 import { getCategoryLabel } from "@/lib/catalog/loadCatalog";
 import { getCardAdvice, type CardAdviceMap } from "@/lib/benefits/cardAdvice";
@@ -128,11 +127,9 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
               return (
                 <Fragment key={evaluation.card.id}>
                   {/* 처음엔 위에서부터 차례로 나타납니다 */}
-                  <m.tr
-                    initial={{ opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.35, delay: Math.min(i, 8) * 0.04 }}
-                    className={`border-b border-line transition-colors hover:bg-accent-soft/40 ${
+                  <tr
+                    style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
+                    className={`anim-rise-in border-b border-line transition-colors hover:bg-accent-soft/40 ${
                       isBest ? "bg-accent-soft/60" : ""
                     } ${isExpanded ? "border-b-0" : ""}`}
                   >
@@ -179,11 +176,11 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
                       {formatWon(evaluation.netMonthlyBenefit)}
                       {/* 1위 대비 순혜택 비율 막대 */}
                       <span aria-hidden="true" className="mt-1 block h-1 w-20 overflow-hidden rounded-full bg-sunken">
-                        <m.span
-                          className="block h-full origin-left rounded-full bg-accent"
-                          initial={{ scaleX: 0 }}
-                          animate={{ scaleX: netRatio }}
-                          transition={{ duration: 0.6, delay: 0.1 + Math.min(i, 8) * 0.04 }}
+                        <span
+                          className="ratio-bar block h-full rounded-full bg-accent"
+                          style={
+                            { "--ratio": netRatio, transitionDelay: `${100 + Math.min(i, 8) * 40}ms` } as CSSProperties
+                          }
                         />
                       </span>
                     </td>
@@ -197,7 +194,7 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
                         {isExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
                       </button>
                     </td>
-                  </m.tr>
+                  </tr>
                   {isExpanded && (
                     <tr className="border-b border-line bg-sunken/60">
                       <td colSpan={6} className="px-4 py-4">

@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
-import { MotionGlobalConfig, useReducedMotion } from "motion/react";
+import { prefersReducedMotion } from "@/lib/reducedMotion";
 
 interface AnimatedNumberProps {
   value: number;
@@ -20,7 +20,6 @@ const easeOutCubic = (t: number) => 1 - (1 - t) ** 3;
 export function AnimatedNumber({ value, format, className, countFromZero = true }: AnimatedNumberProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const shownRef = useRef<number | null>(null);
-  const reduceMotion = useReducedMotion();
 
   useLayoutEffect(() => {
     const node = ref.current;
@@ -31,7 +30,7 @@ export function AnimatedNumber({ value, format, className, countFromZero = true 
       node.textContent = format(Math.round(v));
     };
 
-    if (reduceMotion || MotionGlobalConfig.skipAnimations || from === value) {
+    if (prefersReducedMotion() || from === value) {
       write(value);
       return;
     }
@@ -46,7 +45,7 @@ export function AnimatedNumber({ value, format, className, countFromZero = true 
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [value, format, countFromZero, reduceMotion]);
+  }, [value, format, countFromZero]);
 
   return <span ref={ref} className={className} />;
 }
