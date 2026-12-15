@@ -2,6 +2,7 @@ import type { CatalogEntry } from "@/types/catalog";
 import type { MyCardMeta } from "@/lib/my-cards/myCards";
 import { calculatePerformanceProgress, getCardPerformanceTiers } from "@/lib/benefits/performanceTracker";
 import { evaluateCardRenewalDecision, type CardRenewalEvaluation } from "@/lib/my-cards/annualFeeTracker";
+import { monthlyBenefitWithMix, type SpendingMix } from "@/lib/my-cards/renewalCheck";
 
 /** 내 카드 한 장의 실적·갱신 판단 결과 */
 export interface MyCardStatus {
@@ -40,10 +41,15 @@ interface SummarizeOptions {
   defaultSpend: number;
   metaOf: (sourceId: number) => MyCardMeta;
   currentDate?: Date | string | number;
+  /** 카테고리 지출 비율. 있으면 월 사용액을 이 비율로 나눠 카테고리별 혜택·한도를 계산합니다. */
+  mix?: SpendingMix | null;
 }
 
 /** 담아 둔 카드마다 실적 달성도와 연회비 대비 순혜택을 계산하고 전체 요약을 만듭니다. */
-export function summarizeMyCards(entries: CatalogEntry[], { spendOf, defaultSpend, metaOf, currentDate }: SummarizeOptions) {
+export function summarizeMyCards(
+  entries: CatalogEntry[],
+  { spendOf, defaultSpend, metaOf, currentDate, mix }: SummarizeOptions,
+) {
   const statusById = new Map<number, MyCardStatus>();
   const overview: MyCardsOverview = {
     metCount: 0,
@@ -61,7 +67,13 @@ export function summarizeMyCards(entries: CatalogEntry[], { spendOf, defaultSpen
     const spend = spendOf(entry.sourceId) ?? defaultSpend;
     const progress = calculatePerformanceProgress(spend, tiers);
     const meta = metaOf(entry.sourceId);
-    const renewal = evaluateCardRenewalDecision({ entry, monthlySpend: spend, meta, currentDate });
+    const renewal = evaluateCardRenewalDecision({
+      entry,
+      monthlySpend: spend,
+      monthlyBenefitOverride: mix ? monthlyBenefitWithMix(entry, mix, spend) : undefined,
+      meta,
+      currentDate,
+    });
     statusById.set(entry.sourceId, { tiers, spend, progress, renewal, meta });
 
     if (progress.status === "max") overview.maxCount++;

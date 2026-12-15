@@ -7,6 +7,8 @@ import { groupByIssuer, summarizeMyCards } from "@/lib/my-cards/myCardsSummary";
 import { useCustomCards } from "@/lib/my-cards/customCards";
 import { catalogCards, categories, categoryIds } from "@/lib/catalog/loadCatalog";
 import { readStoredSpending } from "@/lib/spending/spendingProfile";
+import { readStoredHistory } from "@/lib/spending/spendingHistory";
+import { buildRenewalChecks, buildSpendingMix } from "@/lib/my-cards/renewalCheck";
 import { formatWon } from "@/lib/format";
 import { useToast } from "@/contexts/useToast";
 import { CardDetailModal } from "@/components/CardDetailModal";
@@ -16,6 +18,7 @@ import { ImportBackupDialog } from "@/features/my-cards/ImportBackupDialog";
 import { SignedWon } from "@/features/my-cards/SignedWon";
 import { CardChangeNotice } from "@/features/my-cards/CardChangeNotice";
 import { useCardChanges } from "@/lib/my-cards/cardChanges";
+import { RenewalCheckSection } from "@/features/my-cards/RenewalCheckSection";
 
 /** 실적·연회비 손익 계산에 쓰는 기본 월 지출액 */
 const DEFAULT_MONTHLY_SPEND = 500000;
@@ -40,6 +43,8 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
   const [globalSpend, setGlobalSpend] = useState(DEFAULT_MONTHLY_SPEND);
   /** 카드별로 따로 정한 월 사용액 (없으면 globalSpend) */
   const [cardSpends, setCardSpends] = useState<Record<number, number>>({});
+  /** 카테고리 지출 비율: 최근 지출 기록, 없으면 시뮬레이터 지출 */
+  const [mix, setMix] = useState(() => buildSpendingMix(readStoredHistory(categoryIds), readStoredSpending(categories)));
 
   const entries = useMemo(() => {
     const idSet = new Set(myCards.ids);
@@ -53,14 +58,21 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
         defaultSpend: globalSpend,
         metaOf: myCards.getCardMeta,
         currentDate,
+        mix,
       }),
-    [entries, cardSpends, globalSpend, myCards.getCardMeta, currentDate],
+    [entries, cardSpends, globalSpend, myCards.getCardMeta, currentDate, mix],
+  );
+  const renewalChecks = useMemo(
+    () => buildRenewalChecks(entries, statusById, mix, new Set(myCards.ids)),
+    [entries, statusById, mix, myCards.ids],
   );
   const issuerStats = useMemo(() => groupByIssuer(entries), [entries]);
   const { changes, acknowledge } = useCardChanges(myCards.ids);
 
   const loadSimulatorSpend = () => {
-    const total = Object.values(readStoredSpending(categories)).reduce((sum, val) => sum + val, 0);
+    const simulatorSpending = readStoredSpending(categories);
+    setMix(buildSpendingMix(readStoredHistory(categoryIds), simulatorSpending));
+    const total = Object.values(simulatorSpending).reduce((sum, val) => sum + val, 0);
     if (total > 0) {
       setGlobalSpend(total);
       toast.success(`시뮬레이터 지출 총액 ${formatWon(total)}을 불러왔습니다.`);
@@ -270,6 +282,8 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
               />
             ))}
           </ul>
+
+          <RenewalCheckSection items={renewalChecks} mix={mix} onShowDetail={setSelected} />
 
           {issuerStats.length > 0 && (
             <div className="flex flex-col gap-2">
