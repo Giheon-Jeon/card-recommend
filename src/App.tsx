@@ -11,7 +11,10 @@ import { KeyboardShortcutsModal } from "@/components/KeyboardShortcutsModal";
 import { LoadingSkeleton } from "@/components/motion/LoadingSkeleton";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useToast } from "@/contexts/useToast";
-import type { ConsumedShareLink } from "@/lib/share/shareLink";
+import { replaceStoredSpending, type ConsumedShareLink } from "@/lib/share/shareLink";
+import { categories } from "@/lib/catalog/loadCatalog";
+import type { SpendingProfile } from "@/types/card";
+import type { SharedSpendingNotice } from "@/features/simulator/SimulatorPage";
 
 const MyCardsPage = lazy(() =>
   import("@/features/my-cards/MyCardsPage").then((m) => ({ default: m.MyCardsPage })),
@@ -96,6 +99,15 @@ function AppContent({ initialShare }: AppProps) {
   }, [initialShare, toast]);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const myCards = useMyCards();
+  // 질문형 추천에서 넘어온 예상 지출 안내 (없으면 공유 링크 안내를 씁니다)
+  const [quizSpendingNotice, setQuizSpendingNotice] = useState<SharedSpendingNotice | null>(null);
+
+  const handleOpenSimulatorWithSpending = useCallback((spending: SpendingProfile) => {
+    const hasBackup = replaceStoredSpending(spending, categories);
+    setQuizSpendingNotice({ source: "quiz", ratioOnly: false, hasBackup });
+    setTab("simulator");
+    window.scrollTo({ top: 0 });
+  }, []);
 
   const handleFocusSearch = useCallback(() => {
     setTab("gallery");
@@ -189,16 +201,23 @@ function AppContent({ initialShare }: AppProps) {
         <Suspense fallback={<LoadingSkeleton />}>
           {/* 탭 전환 시 살짝 페이드. 하단 고정 요소의 기준이 바뀌지 않도록 이동(transform) 없이 투명도만 씁니다. */}
           <div key={tab} className="anim-fade-in">
-            {tab === "gallery" && <CatalogGallery myCards={myCards} initialCompareIds={initialShare?.compare} />}
+            {tab === "gallery" && (
+              <CatalogGallery
+                myCards={myCards}
+                initialCompareIds={initialShare?.compare}
+                onOpenSimulatorWithSpending={handleOpenSimulatorWithSpending}
+              />
+            )}
             {tab === "myCards" && <MyCardsPage myCards={myCards} />}
             {tab === "simulator" && (
               <SimulatorPage
                 myCards={myCards}
                 onGoToGallery={() => setTab("gallery")}
                 sharedSpending={
-                  initialShare?.spending
+                  quizSpendingNotice ??
+                  (initialShare?.spending
                     ? { ratioOnly: Boolean(initialShare.ratioOnly), hasBackup: initialShare.hasSpendingBackup }
-                    : null
+                    : null)
                 }
               />
             )}
