@@ -35,13 +35,7 @@ export function consumeShareLink(
   });
   if (!parsed) return null;
 
-  let hasSpendingBackup = false;
-  if (parsed.spending) {
-    const current = readStoredSpending(categories);
-    // 저장 공간 부족 등으로 백업에 실패해도 공유 지출은 그대로 적용합니다.
-    if (hasAnySpend(current)) hasSpendingBackup = writeJson(SPENDING_BACKUP_KEY, current);
-    writeStoredSpending({ ...getInitialSpending(categories), ...parsed.spending });
-  }
+  const hasSpendingBackup = parsed.spending ? replaceStoredSpending(parsed.spending, categories) : false;
 
   try {
     win.history.replaceState(null, "", win.location.pathname + win.location.search);
@@ -50,6 +44,18 @@ export function consumeShareLink(
   }
 
   return { ...parsed, hasSpendingBackup };
+}
+
+/**
+ * 저장된 내 지출을 백업해 두고 새 지출로 바꿉니다. (공유 링크·질문형 추천에서 사용)
+ * 백업할 지출이 있었고 백업에 성공했으면 true를 돌려줍니다.
+ */
+export function replaceStoredSpending(spending: SpendingProfile, categories: Category[]): boolean {
+  const current = readStoredSpending(categories);
+  // 저장 공간 부족 등으로 백업에 실패해도 새 지출은 그대로 적용합니다.
+  const hasBackup = hasAnySpend(current) ? writeJson(SPENDING_BACKUP_KEY, current) : false;
+  writeStoredSpending({ ...getInitialSpending(categories), ...spending });
+  return hasBackup;
 }
 
 /** 백업해 둔 내 지출을 꺼내고 백업은 삭제합니다. */

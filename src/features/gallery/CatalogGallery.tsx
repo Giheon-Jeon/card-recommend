@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowUp, Check, EyeOff, RotateCcw, Search, SlidersHorizontal, X } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowUp, Check, ChevronRight, EyeOff, RotateCcw, Search, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import type { SpendingProfile } from "@/types/card";
 import type { CatalogEntry } from "@/types/catalog";
 import type { MyCards } from "@/lib/my-cards/myCards";
 import { catalogIssuers, catalogTypes } from "@/lib/catalog/loadCatalog";
@@ -26,11 +27,18 @@ interface CatalogGalleryProps {
   myCards: MyCards;
   /** 공유 링크로 전달된 비교 카드 ID (#146) */
   initialCompareIds?: number[];
+  /** 질문형 추천 결과의 예상 지출로 시뮬레이터 열기 */
+  onOpenSimulatorWithSpending?: (spending: SpendingProfile) => void;
 }
 
+// 질문형 추천 창은 누를 때만 내려받아 첫 화면 용량을 늘리지 않습니다.
+const loadQuickRecommend = () => import("@/features/quick-recommend/QuickRecommendModal");
+const QuickRecommendModal = lazy(() => loadQuickRecommend().then((m) => ({ default: m.QuickRecommendModal })));
+
 /** 카드 갤러리: 전체 카탈로그 검색·필터·정렬, 카드 상세와 최대 3장 비교 */
-export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryProps) {
+export function CatalogGallery({ myCards, initialCompareIds, onOpenSimulatorWithSpending }: CatalogGalleryProps) {
   const [filters, setFilters] = useState<GalleryFilters>(INITIAL_GALLERY_FILTERS);
+  const [isQuickRecommendOpen, setIsQuickRecommendOpen] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [selected, setSelected] = useState<CatalogEntry | null>(null);
   const [selectedOrigin, setSelectedOrigin] = useState<TileOrigin | null>(null);
@@ -91,6 +99,28 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
 
   return (
     <section className="flex flex-col gap-4">
+      <button
+        type="button"
+        data-testid="open-quick-recommend"
+        onClick={() => setIsQuickRecommendOpen(true)}
+        // 누르기 직전(마우스를 올리거나 포커스할 때) 미리 받아 두면 창이 바로 열립니다.
+        onPointerEnter={() => void loadQuickRecommend()}
+        onFocus={() => void loadQuickRecommend()}
+        className="group flex items-center gap-3 rounded-xl border border-line bg-surface px-4 py-3 text-left transition-colors hover:border-accent"
+      >
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
+          <Sparkles className="h-[18px] w-[18px]" aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-col">
+          <span className="text-[15px] font-bold text-ink">질문으로 카드 추천받기</span>
+          <span className="text-[13px] text-ink-subtle">어떤 카드가 맞을지 모르겠다면, 질문 4개에 답하고 추천 3장을 받아 보세요</span>
+        </span>
+        <ChevronRight
+          className="ml-auto h-5 w-5 shrink-0 text-ink-subtle transition-transform group-hover:translate-x-0.5"
+          aria-hidden="true"
+        />
+      </button>
+
       <div className="flex flex-col gap-2.5">
         <div className="relative">
           <Search
@@ -310,6 +340,18 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
         >
           <ArrowUp className="h-5 w-5" aria-hidden="true" />
         </button>
+      )}
+      {isQuickRecommendOpen && (
+        <Suspense fallback={null}>
+          <QuickRecommendModal
+            myCards={myCards}
+            onClose={() => setIsQuickRecommendOpen(false)}
+            onOpenSimulator={(spending) => {
+              setIsQuickRecommendOpen(false);
+              onOpenSimulatorWithSpending?.(spending);
+            }}
+          />
+        </Suspense>
       )}
     </section>
   );

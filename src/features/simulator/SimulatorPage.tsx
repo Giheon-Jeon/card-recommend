@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { rankCards, bestCardPerCategory } from "@/lib/benefits/recommender";
 import { recommendPortfolios } from "@/lib/benefits/portfolioRecommender";
-import { catalogCards, isInfoInsufficient, categories, categoryIds } from "@/lib/catalog/loadCatalog";
+import { catalogCards, categories, categoryIds } from "@/lib/catalog/loadCatalog";
+import { getRecommendableCatalogCards } from "@/lib/catalog/recommendableCards";
 import { useCustomCards } from "@/lib/my-cards/customCards";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
 import type { useMyCards } from "@/lib/my-cards/myCards";
@@ -25,6 +26,8 @@ const ALL_CARDS_DISPLAY_LIMIT = 30;
 type SimulatorScope = "myCards" | "all";
 
 export interface SharedSpendingNotice {
+  /** 지출을 어디서 불러왔는지: 공유 링크(기본) 또는 질문형 추천 답변 */
+  source?: "share" | "quiz";
   /** 실제 금액이 아닌 비율(월 100만원 기준) 지출인지 */
   ratioOnly: boolean;
   /** 공유 지출로 바꾸기 전의 내 지출 백업이 있는지 */
@@ -58,7 +61,8 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
     setSharedNotice(null);
   };
   const [cardTypes, setCardTypes] = useState<CardType[]>(ALL_CARD_TYPES);
-  const [scope, setScope] = useState<SimulatorScope>("myCards");
+  // 질문형 추천은 전체 카드에서 골랐으므로 같은 기준(전체 카드 중 추천)으로 이어서 보여줍니다.
+  const [scope, setScope] = useState<SimulatorScope>(sharedSpending?.source === "quiz" ? "all" : "myCards");
 
   const toggleCardType = (type: CardType) => {
     setCardTypes((prev) =>
@@ -75,13 +79,7 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
   }, [myCards.ids, customCards]);
 
   // 정보가 충분하고 구체적인 카테고리 혜택이 파싱된 카드만 "전체 카드 추천" 대상으로 삼습니다.
-  // (혜택 요약에서 혜택을 찾지 못해 기본 0.7% 혜택만 부여된 카드는 전체 추천 순위에서 제외)
-  const allCardObjects = useMemo(() => {
-    return catalogCards
-      .filter((entry) => !isInfoInsufficient(entry))
-      .map(catalogEntryToCard)
-      .filter((card) => !card.hasFallbackBenefitOnly);
-  }, []);
+  const allCardObjects = getRecommendableCatalogCards();
   const allCardObjectsWithCustom = useMemo(() => [...allCardObjects, ...customCards], [allCardObjects, customCards]);
 
   const scopedCardObjects = scope === "all" ? allCardObjectsWithCustom : myCardObjects;
@@ -191,9 +189,11 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
               className="no-print flex flex-col gap-2 rounded-lg border border-line bg-accent-soft px-4 py-3 text-sm text-ink sm:flex-row sm:items-center sm:justify-between"
             >
               <p>
-                {sharedNotice.ratioOnly
-                  ? "공유 링크의 지출 비율(월 100만원 기준)을 불러왔습니다. 실제 금액이 아닙니다."
-                  : "공유 링크의 지출을 불러왔습니다."}
+                {sharedNotice.source === "quiz"
+                  ? "질문 답변으로 만든 예상 지출을 불러왔습니다. 실제 지출에 맞게 고쳐 보세요."
+                  : sharedNotice.ratioOnly
+                    ? "공유 링크의 지출 비율(월 100만원 기준)을 불러왔습니다. 실제 금액이 아닙니다."
+                    : "공유 링크의 지출을 불러왔습니다."}
               </p>
               <div className="flex shrink-0 items-center gap-1">
                 {sharedNotice.hasBackup && (
