@@ -67,6 +67,8 @@ npm run dev             # 개발 서버
 |---|---|
 | `npm run build` | 타입 검사 + 프로덕션 빌드 |
 | `npm test` | 테스트 실행 (`npm run test:coverage`로 커버리지) |
+| `npm run test:e2e` | 실제 브라우저로 주요 흐름 검사 (빌드 후 실행, 처음엔 `npx playwright install chromium`) |
+| `npm run check:budget` | 빌드 결과가 번들 크기 예산(`bundle-budget.json`)을 넘는지 검사 |
 | `npm run lint` / `npm run lint:a11y` | 정적 분석 / 웹 접근성 검사 |
 | `npm run fetch:catalog` | 카드 카탈로그 수집·갱신 |
 
