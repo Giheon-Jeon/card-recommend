@@ -9,7 +9,7 @@ import {
   CUSTOM_CARD_LIMITS,
   isCustomCardId,
 } from "@/lib/my-cards/customCards";
-import { exportMyCards, parseAndValidateMyCardsBackup } from "@/lib/my-cards/myCards";
+import { exportMyCards, parseAndValidateMyCardsBackup } from "@/lib/my-cards/myCardsBackup";
 import { evaluateCard } from "@/lib/benefits/benefitCalculator";
 import { rankCards } from "@/lib/benefits/recommender";
 import { categoryIds } from "@/lib/catalog/loadCatalog";

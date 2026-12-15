@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import axe from "axe-core";
 import { MyCardsPage } from "@/features/my-cards/MyCardsPage";
 import { ToastProvider } from "@/contexts/ToastContext";
-import * as myCardsModule from "@/lib/my-cards/myCards";
+import * as myCardsBackupModule from "@/lib/my-cards/myCardsBackup";
 import { useMyCards, type MyCards } from "@/lib/my-cards/myCards";
 
 /** 실제 useMyCards로 동작하는 페이지 (발급월 등 메타 입력처럼 상태가 바뀌는 흐름 검증용) */
@@ -66,7 +66,7 @@ describe("MyCardsPage Component", () => {
   });
 
   it("백업 다운로드 버튼 클릭 시 downloadMyCardsBackup이 호출되어야 한다", () => {
-    const spyDownload = vi.spyOn(myCardsModule, "downloadMyCardsBackup").mockImplementation(() => {});
+    const spyDownload = vi.spyOn(myCardsBackupModule, "downloadMyCardsBackup").mockImplementation(() => {});
 
     render(
       <ToastProvider>
