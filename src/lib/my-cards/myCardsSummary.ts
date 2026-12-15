@@ -1,5 +1,5 @@
 import type { CatalogEntry } from "@/types/catalog";
-import type { MyCardMeta } from "@/lib/my-cards/myCards";
+import type { MyCardMeta } from "@/lib/my-cards/myCardMeta";
 import { calculatePerformanceProgress, getCardPerformanceTiers } from "@/lib/benefits/performanceTracker";
 import { evaluateCardRenewalDecision, type CardRenewalEvaluation } from "@/lib/my-cards/annualFeeTracker";
 import { monthlyBenefitWithMix, type SpendingMix } from "@/lib/my-cards/renewalCheck";

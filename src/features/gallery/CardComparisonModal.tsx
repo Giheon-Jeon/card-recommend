@@ -8,6 +8,7 @@ import { categories, formatPerformanceStandard } from "@/lib/catalog/loadCatalog
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import type { BreakEvenAnalysis } from "@/lib/benefits/benefitCalculator";
 import { analyzeComparison } from "@/features/gallery/comparisonAnalysis";
+import { SectionRow, SpecRow } from "@/features/gallery/ComparisonTableRows";
 
 interface CardComparisonModalProps {
   isOpen: boolean;
@@ -198,52 +199,29 @@ export function CardComparisonModal({
             </thead>
             <tbody className="divide-y divide-line">
               {/* 섹션 구분: 기본 스펙 */}
-              <tr className="bg-sunken/80">
-                <td colSpan={cards.length + 1} className="py-2 px-3 text-xs font-bold text-ink-muted">
-                  기본 스펙 대조
-                </td>
-              </tr>
+              <SectionRow colSpan={cards.length + 1}>기본 스펙 대조</SectionRow>
 
               {/* 카드 종류 */}
-              <tr>
-                <th scope="row" className="py-3.5 pr-4 text-left font-semibold text-ink-subtle">
-                  카드 유형
-                </th>
-                {cards.map((card) => (
-                  <td key={card.sourceId} className="px-4 py-3.5 align-top">
-                    <span className="font-medium text-ink">{card.category || "정보 없음"}</span>
-                  </td>
-                ))}
-              </tr>
+              <SpecRow label="카드 유형" cards={cards}>
+                {(card) => <span className="font-medium text-ink">{card.category || "정보 없음"}</span>}
+              </SpecRow>
 
               {/* 연회비 */}
-              <tr>
-                <th scope="row" className="py-3.5 pr-4 text-left font-semibold text-ink-subtle">
-                  연회비
-                </th>
-                {cards.map((card) => (
-                  <td key={card.sourceId} className="px-4 py-3.5 align-top">
+              <SpecRow label="연회비" cards={cards}>
+                {(card) => (
+                  <>
                     <span className="text-base font-bold text-ink">
                       {card.annualFee !== undefined ? formatWon(card.annualFee) : "정보 없음"}
                     </span>
-                    {card.annualFeeText && (
-                      <p className="mt-1 text-xs text-ink-subtle">{card.annualFeeText}</p>
-                    )}
-                  </td>
-                ))}
-              </tr>
+                    {card.annualFeeText && <p className="mt-1 text-xs text-ink-subtle">{card.annualFeeText}</p>}
+                  </>
+                )}
+              </SpecRow>
 
               {/* 실적 기준 */}
-              <tr>
-                <th scope="row" className="py-3.5 pr-4 text-left font-semibold text-ink-subtle">
-                  최소 실적 기준
-                </th>
-                {cards.map((card) => (
-                  <td key={card.sourceId} className="px-4 py-3.5 align-top">
-                    <span className="font-medium text-ink">{formatPerformanceStandard(card)}</span>
-                  </td>
-                ))}
-              </tr>
+              <SpecRow label="최소 실적 기준" cards={cards}>
+                {(card) => <span className="font-medium text-ink">{formatPerformanceStandard(card)}</span>}
+              </SpecRow>
 
               {/* 연간 실질 순혜택 (연 혜택 - 연회비) */}
               <tr className="bg-accent-soft/40">
@@ -392,77 +370,56 @@ export function CardComparisonModal({
               })}
 
               {/* 섹션 구분: 부가 정보 */}
-              <tr className="bg-sunken/80">
-                <td colSpan={cards.length + 1} className="py-2 px-3 text-xs font-bold text-ink-muted">
-                  기타 안내 및 보관
-                </td>
-              </tr>
+              <SectionRow colSpan={cards.length + 1}>기타 안내 및 보관</SectionRow>
 
               {/* 주요 혜택 요약 */}
-              <tr>
-                <th scope="row" className="py-4 pr-4 text-left font-semibold text-ink-subtle">
-                  혜택 요약
-                </th>
-                {cards.map((card) => (
-                  <td key={card.sourceId} className="px-4 py-4 align-top">
-                    {card.benefitSummary ? (
-                      <p className="whitespace-pre-line text-xs leading-relaxed text-ink-muted">
-                        {card.benefitSummary}
-                      </p>
-                    ) : (
-                      <span className="text-xs text-ink-subtle">혜택 정보 없음</span>
-                    )}
-                  </td>
-                ))}
-              </tr>
+              <SpecRow label="혜택 요약" cards={cards} roomy>
+                {(card) =>
+                  card.benefitSummary ? (
+                    <p className="whitespace-pre-line text-xs leading-relaxed text-ink-muted">{card.benefitSummary}</p>
+                  ) : (
+                    <span className="text-xs text-ink-subtle">혜택 정보 없음</span>
+                  )
+                }
+              </SpecRow>
 
               {/* 내 카드 담기 액션 */}
-              <tr className="no-print">
-                <th scope="row" className="py-4 pr-4 text-left font-semibold text-ink-subtle">
-                  내 카드 보관
-                </th>
-                {cards.map((card) => {
+              <SpecRow label="내 카드 보관" cards={cards} roomy className="no-print">
+                {(card) => {
                   const saved = inMyCards(card.sourceId);
                   return (
-                    <td key={card.sourceId} className="px-4 py-4 align-top">
-                      <button
-                        type="button"
-                        onClick={() => onToggleMyCards(card)}
-                        className={`flex w-full items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-semibold transition cursor-pointer ${
-                          saved
-                            ? "border-indigo-600 bg-accent-soft text-accent-ink dark:border-indigo-500 hover:bg-accent-soft"
-                            : "border-line bg-surface text-ink-muted hover:border-indigo-300 dark:hover:border-indigo-500 hover:text-accent-ink"
-                        }`}
-                      >
-                        {saved ? "내 카드 담김 ✓" : "+ 내 카드 담기"}
-                      </button>
-                    </td>
+                    <button
+                      type="button"
+                      onClick={() => onToggleMyCards(card)}
+                      className={`flex w-full items-center justify-center gap-1.5 rounded-lg border py-2 text-xs font-semibold transition cursor-pointer ${
+                        saved
+                          ? "border-indigo-600 bg-accent-soft text-accent-ink dark:border-indigo-500 hover:bg-accent-soft"
+                          : "border-line bg-surface text-ink-muted hover:border-indigo-300 dark:hover:border-indigo-500 hover:text-accent-ink"
+                      }`}
+                    >
+                      {saved ? "내 카드 담김 ✓" : "+ 내 카드 담기"}
+                    </button>
                   );
-                })}
-              </tr>
+                }}
+              </SpecRow>
 
               {/* 카드 상세보기 링크 */}
-              <tr>
-                <th scope="row" className="py-4 pr-4 text-left font-semibold text-ink-subtle">
-                  공식 안내
-                </th>
-                {cards.map((card) => (
-                  <td key={card.sourceId} className="px-4 py-4 align-top">
-                    {card.sourceUrl ? (
-                      <a
-                        href={card.sourceUrl}
-                        target="_blank"
-                        rel="noreferrer noopener"
-                        className="inline-flex items-center gap-1 text-xs font-medium text-accent-ink hover:underline"
-                      >
-                        카드사 상세 보기 ↗
-                      </a>
-                    ) : (
-                      <span className="text-xs text-ink-subtle">-</span>
-                    )}
-                  </td>
-                ))}
-              </tr>
+              <SpecRow label="공식 안내" cards={cards} roomy>
+                {(card) =>
+                  card.sourceUrl ? (
+                    <a
+                      href={card.sourceUrl}
+                      target="_blank"
+                      rel="noreferrer noopener"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-accent-ink hover:underline"
+                    >
+                      카드사 상세 보기 ↗
+                    </a>
+                  ) : (
+                    <span className="text-xs text-ink-subtle">-</span>
+                  )
+                }
+              </SpecRow>
             </tbody>
           </table>
         </div>

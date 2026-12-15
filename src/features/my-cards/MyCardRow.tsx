@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ChevronDown, Pencil, WalletCards } from "lucide-react";
 import type { CatalogEntry } from "@/types/catalog";
-import type { MyCardMeta } from "@/lib/my-cards/myCards";
+import type { MyCardMeta } from "@/lib/my-cards/myCardMeta";
 import type { MyCardStatus } from "@/lib/my-cards/myCardsSummary";
 import type { CardRenewalEvaluation } from "@/lib/my-cards/annualFeeTracker";
 import { formatWon } from "@/lib/format";

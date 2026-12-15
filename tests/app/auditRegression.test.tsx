@@ -14,7 +14,7 @@ import {
 import { calculatePerformanceProgress } from "@/lib/benefits/performanceTracker";
 import { parseAmountValue } from "@/lib/importer/csvSpendingParser";
 import { copyTextToClipboard } from "@/lib/share/recommendationShare";
-import { parseAndValidateMyCardsBackup } from "@/lib/my-cards/myCards";
+import { parseAndValidateMyCardsBackup } from "@/lib/my-cards/myCardsBackup";
 import { GeminiApiKeyProvider } from "@/contexts/GeminiApiKeyContext";
 import { useGeminiApiKey } from "@/contexts/useGeminiApiKey";
 import type { Card } from "@/types/card";

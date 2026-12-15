@@ -1,14 +1,13 @@
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, beforeEach, vi } from "vitest";
+import { useMyCards } from "@/lib/my-cards/myCards";
+import { exportMyCards, parseAndValidateMyCardsBackup } from "@/lib/my-cards/myCardsBackup";
 import {
-  useMyCards,
-  exportMyCards,
-  parseAndValidateMyCardsBackup,
   migrateMyCardsData,
   normalizeIssuedMonth,
   normalizeAnnualFeeMonth,
   normalizeExpiryDate,
-} from "@/lib/my-cards/myCards";
+} from "@/lib/my-cards/myCardMeta";
 
 const STORAGE_KEY = "card-recommend:my-cards";
 

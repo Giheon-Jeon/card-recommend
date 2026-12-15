@@ -42,155 +42,123 @@ function buildTiers(entry: CatalogEntry, benefits: Benefit[]): PerformanceTier[]
   }));
 }
 
-export function catalogEntryToCard(entry: CatalogEntry): Card {
-  const benefits: Benefit[] = [];
+/** 혜택 요약을 혜택 단위로 나눕니다. 혜택 유형 키워드 뒤의 쉼표·플러스에서만 나눠 "마트,편의점" 같은 나열은 지킵니다. */
+function splitBenefitClauses(summary: string): string[] {
+  return summary.split(/(?<=(?:할인|적립|캐시백|포인트|마일|원|%|L))\s*[,+]\s*/);
+}
 
-  if (entry.benefitSummary) {
-    // 혜택 유형 키워드가 끝나는 시점의 쉼표 혹은 플러스 기호로 혜택 구분 분석
-    // Lookbehind를 사용하여 '마트,편의점' 등 명사 나열에 사용된 쉼표에서 분할되는 것을 방지합니다.
-    const clauses = entry.benefitSummary.split(/(?<=(?:할인|적립|캐시백|포인트|마일|원|%|L))\s*[,+]\s*/);
+/** 문구가 가리키는 카테고리. 없으면 "모든/전국/국내외 가맹점"이나 마일리지 혜택만 기타(etc)로 봅니다. */
+function matchClauseCategories(clause: string): CategoryId[] {
+  const matched = Object.entries(KEYWORD_MAP)
+    .filter(([, keywords]) => keywords.some((keyword) => matchesCategoryKeyword(clause, keyword)))
+    .map(([catId]) => catId as CategoryId);
+  if (matched.length > 0) return matched;
+  return /가맹점|전국|국내외|모든|마일/.test(clause) ? ["etc"] : [];
+}
 
-    for (const clause of clauses) {
-      if (isOverseasOnlyClause(clause)) continue;
-      const matchedCategories: CategoryId[] = [];
+interface ParsedRate {
+  rate: number;
+  /** 마일리지처럼 금액 해석 단계에서 유형이 정해진 경우 */
+  type?: BenefitType;
+  fixedPerUse?: number;
+  usesPerMonth?: number;
+}
 
-      // KEYWORD_MAP을 기반으로 단어 경계 및 오탐 예외가 적용된 카테고리 찾기
-      for (const [catId, keywords] of Object.entries(KEYWORD_MAP)) {
-        for (const keyword of keywords) {
-          if (matchesCategoryKeyword(clause, keyword)) {
-            matchedCategories.push(catId as CategoryId);
-            break;
-          }
-        }
-      }
+/** 정액 할인(예: 건당 2,000원)을 카테고리별 기준 금액에 대한 비율과 월 예상 횟수로 바꿉니다. */
+function fixedAmountRate(avgWon: number, category: CategoryId): ParsedRate {
+  const usesPerMonth = category === "mobile" ? 1 : category === "transport" && avgWon <= 1000 ? 20 : 2;
+  let baseAmount = Math.max(10000, avgWon * 2);
+  if (category === "transport") {
+    // 시내버스/지하철 건당 소액 정액 할인(1,000원 이하)은 기본요금 1,500원 기준,
+    // KTX/SRT 등 고액 정액 할인(예: 5,000원 할인)은 50,000원 기준 적용
+    baseAmount = avgWon <= 1000 ? 1500 : Math.max(50000, avgWon * 2);
+  } else if (category === "mobile") {
+    baseAmount = Math.max(50000, avgWon * 2); // 이동통신 평균요금 50,000원 기준
+  }
+  return { rate: avgWon / baseAmount, fixedPerUse: avgWon, usesPerMonth };
+}
 
-      // 매칭되지 않았을 때 "모든/전/국내외 가맹점" 키워드가 있거나, 마일리지 혜택인 경우 etc로 설정
-      if (matchedCategories.length === 0) {
-        if (
-          clause.includes("가맹점") ||
-          clause.includes("전국") ||
-          clause.includes("국내외") ||
-          clause.includes("모든") ||
-          clause.includes("마일")
-        ) {
-          matchedCategories.push("etc");
-        }
-      }
+/** 문구에서 할인·적립률을 읽습니다. 퍼센트 → 마일리지 → "X원당 Y원" → 리터당/정액 순서로 봅니다. */
+function parseClauseRate(clause: string, category: CategoryId): ParsedRate {
+  const normalized = clause.replace(/,/g, "");
 
-      for (const matchedCategory of matchedCategories) {
-        // 퍼센트 할인/적립률 파싱 (예: 5%, 0.2~2.0%, 10%)
-        const percentMatch = clause.match(/(\d+(?:\.\d+)?)\s*%/);
-        const normalizedClause = clause.replace(/,/g, "");
-        const perAmountMatch = normalizedClause.match(
-          /(\d+)\s*원당\s*(\d+(?:\.\d+)?)\s*(?:원|포인트|P|점)/i
-        );
-        let rate = 0;
-        let type: BenefitType = "discount";
-        let fixedPerUse: number | undefined;
-        let usesPerMonth: number | undefined;
+  // 퍼센트 할인/적립률 (예: 5%, 0.2~2.0%, 10%)
+  const percent = clause.match(/(\d+(?:\.\d+)?)\s*%/);
+  if (percent) return { rate: parseFloat(percent[1]) / 100 };
 
-        if (percentMatch) {
-          rate = parseFloat(percentMatch[1]) / 100;
-        } else if (clause.includes("마일")) {
-          // 마일리지 적립 파싱 (예: 1,500원당 1마일 -> (1 * 15) / 1500 = 1% 적립)
-          const wonMatch = normalizedClause.match(/(\d+)\s*원당/);
-          const mileMatch = clause.match(/(\d+(?:\.\d+)?)\s*마일/);
-          if (wonMatch && mileMatch) {
-            const wonVal = parseFloat(wonMatch[1]);
-            const mileVal = parseFloat(mileMatch[1]);
-            if (wonVal > 0) {
-              rate = (mileVal * 15) / wonVal;
-              type = "point";
-            }
-          }
-        } else if (perAmountMatch) {
-          // X원당 Y원/포인트 할인·적립 파싱 (예: 1,500원당 200원 할인 -> 13.33%)
-          const baseUnitWon = parseFloat(perAmountMatch[1]);
-          const rewardWon = parseFloat(perAmountMatch[2]);
-          if (baseUnitWon > 0) {
-            rate = rewardWon / baseUnitWon;
-          }
-        } else {
-          // 리터당 할인 혹은 금액 정액 할인 파싱
-          // 범위 금액 매칭 (예: 200~600원, 5000원 등)
-          const wonMatch = normalizedClause.match(/(\d+)\s*(?:~\s*(\d+))?\s*원/);
-          if (wonMatch) {
-            const minWon = parseInt(wonMatch[1], 10);
-            const maxWon = wonMatch[2] ? parseInt(wonMatch[2], 10) : minWon;
-            const avgWon = (minWon + maxWon) / 2;
-
-            if (clause.includes("/L") || clause.includes("L당") || clause.includes("리터당")) {
-              // 리터당 할인은 1,500원/L 기준 동적 할인율로 계산 (예: 60원 -> 4%)
-              rate = avgWon / 1500;
-            } else {
-              // 정액 할인 메타 정보(1회당 할인액 및 월 예상 횟수) 모델링
-              fixedPerUse = avgWon;
-              usesPerMonth =
-                matchedCategory === "mobile"
-                  ? 1
-                  : matchedCategory === "transport" && avgWon <= 1000
-                  ? 20
-                  : 2;
-
-              // 카테고리별 기준 금액 설정
-              let baseAmount = Math.max(10000, avgWon * 2);
-              if (matchedCategory === "transport") {
-                // 시내버스/지하철 건당 소액 정액 할인(1,000원 이하)은 기본요금 1,500원 기준,
-                // KTX/SRT 등 고액 정액 할인(예: 5,000원 할인)은 50,000원 기준 적용
-                baseAmount = avgWon <= 1000 ? 1500 : Math.max(50000, avgWon * 2);
-              } else if (matchedCategory === "mobile") {
-                baseAmount = Math.max(50000, avgWon * 2); // 이동통신 평균요금 50,000원 기준
-              }
-              rate = avgWon / baseAmount;
-            }
-          }
-        }
-
-        // 모든 환산 비율의 상한을 1(100%) 이하로 제한
-        rate = Math.min(rate, 1);
-
-        if (clause.includes("적립") || clause.includes("포인트")) {
-          type = "point";
-        } else if (clause.includes("캐시백")) {
-          type = "cashback";
-        }
-
-        if (rate > 0) {
-          const existing = benefits.find((b) => b.category === matchedCategory);
-          if (existing) {
-            // 동일 카테고리에 여러 혜택 정보가 있을 경우 가장 높은 할인율만 보존
-            if (rate > existing.rate) {
-              existing.rate = rate;
-              existing.type = type;
-              existing.fixedPerUse = fixedPerUse;
-              existing.usesPerMonth = usesPerMonth;
-            }
-          } else {
-            const benefitItem: Benefit = {
-              category: matchedCategory,
-              type,
-              rate,
-              // 카드사 설명에서 찾은 월 한도, 없으면 기본 한도
-              capPerMonth: entry.categoryCaps?.[matchedCategory] ?? DEFAULT_CATEGORY_CAP,
-              description: clause.trim(),
-            };
-            if (fixedPerUse !== undefined) {
-              benefitItem.fixedPerUse = fixedPerUse;
-            }
-            if (usesPerMonth !== undefined) {
-              benefitItem.usesPerMonth = usesPerMonth;
-            }
-            benefits.push(benefitItem);
-          }
-        }
-      }
-    }
+  // 마일리지 적립 (예: 1,500원당 1마일 -> (1 * 15) / 1500 = 1% 적립)
+  if (clause.includes("마일")) {
+    const won = normalized.match(/(\d+)\s*원당/);
+    const mile = clause.match(/(\d+(?:\.\d+)?)\s*마일/);
+    const wonVal = won ? parseFloat(won[1]) : 0;
+    return wonVal > 0 && mile ? { rate: (parseFloat(mile[1]) * 15) / wonVal, type: "point" } : { rate: 0 };
   }
 
+  // X원당 Y원/포인트 할인·적립 (예: 1,500원당 200원 할인 -> 13.33%)
+  const perAmount = normalized.match(/(\d+)\s*원당\s*(\d+(?:\.\d+)?)\s*(?:원|포인트|P|점)/i);
+  if (perAmount) {
+    const baseUnitWon = parseFloat(perAmount[1]);
+    return { rate: baseUnitWon > 0 ? parseFloat(perAmount[2]) / baseUnitWon : 0 };
+  }
+
+  // 리터당 할인 혹은 정액 할인 (예: 200~600원, 5000원)
+  const won = normalized.match(/(\d+)\s*(?:~\s*(\d+))?\s*원/);
+  if (!won) return { rate: 0 };
+  const minWon = parseInt(won[1], 10);
+  const avgWon = (minWon + (won[2] ? parseInt(won[2], 10) : minWon)) / 2;
+  if (/\/L|L당|리터당/.test(clause)) return { rate: avgWon / 1500 }; // 1,500원/L 기준 (예: 60원 -> 4%)
+  return fixedAmountRate(avgWon, category);
+}
+
+function clauseBenefitType(clause: string, parsedType: BenefitType = "discount"): BenefitType {
+  if (clause.includes("적립") || clause.includes("포인트")) return "point";
+  if (clause.includes("캐시백")) return "cashback";
+  return parsedType;
+}
+
+/** 같은 카테고리에 혜택이 여러 개면 가장 높은 비율만 남깁니다. */
+function mergeBenefit(benefits: Benefit[], next: Benefit) {
+  const existing = benefits.find((b) => b.category === next.category);
+  if (!existing) {
+    benefits.push(next);
+  } else if (next.rate > existing.rate) {
+    existing.rate = next.rate;
+    existing.type = next.type;
+    existing.fixedPerUse = next.fixedPerUse;
+    existing.usesPerMonth = next.usesPerMonth;
+  }
+}
+
+function parseSummaryBenefits(entry: CatalogEntry): Benefit[] {
+  const benefits: Benefit[] = [];
+  for (const clause of splitBenefitClauses(entry.benefitSummary ?? "")) {
+    if (isOverseasOnlyClause(clause)) continue;
+    for (const category of matchClauseCategories(clause)) {
+      const { rate: rawRate, type, fixedPerUse, usesPerMonth } = parseClauseRate(clause, category);
+      // 모든 환산 비율의 상한을 1(100%) 이하로 제한
+      const rate = Math.min(rawRate, 1);
+      if (rate <= 0) continue;
+      mergeBenefit(benefits, {
+        category,
+        type: clauseBenefitType(clause, type),
+        rate,
+        // 카드사 설명에서 찾은 월 한도, 없으면 기본 한도
+        capPerMonth: entry.categoryCaps?.[category] ?? DEFAULT_CATEGORY_CAP,
+        description: clause.trim(),
+        ...(fixedPerUse !== undefined && { fixedPerUse }),
+        ...(usesPerMonth !== undefined && { usesPerMonth }),
+      });
+    }
+  }
+  return benefits;
+}
+
+export function catalogEntryToCard(entry: CatalogEntry): Card {
+  const benefits = parseSummaryBenefits(entry);
+
   // 매칭된 혜택이 전혀 없을 때 기본 baseline 혜택(0.7% 일반 할인) 부여 및 추정 플래그 표시
-  let hasFallbackBenefitOnly = false;
-  if (benefits.length === 0) {
-    hasFallbackBenefitOnly = true;
+  const hasFallbackBenefitOnly = benefits.length === 0;
+  if (hasFallbackBenefitOnly) {
     benefits.push({
       category: "etc",
       type: "discount",

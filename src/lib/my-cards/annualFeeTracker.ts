@@ -8,12 +8,13 @@ import {
 import {
   calculatePerformanceProgress,
   getCardPerformanceTiers,
+  tiersFromMinSpends,
 } from "@/lib/benefits/performanceTracker";
 import {
   type MyCardMeta,
   normalizeAnnualFeeMonth,
   normalizeExpiryDate,
-} from "@/lib/my-cards/myCards";
+} from "@/lib/my-cards/myCardMeta";
 import { formatWon } from "@/lib/format";
 
 export interface AnnualFeeDdayInfo {
@@ -211,7 +212,7 @@ export function evaluateCardRenewalDecision({
 
   if ("tiers" in entry && Array.isArray(entry.tiers)) {
     cardObj = entry;
-    tiers = entry.tiers.map((t) => t.minSpend).filter((m) => m > 0);
+    tiers = tiersFromMinSpends(entry.tiers.map((t) => t.minSpend));
   } else {
     const catalogEntry = entry as CatalogEntry;
     cardObj = catalogEntryToCard(catalogEntry);
