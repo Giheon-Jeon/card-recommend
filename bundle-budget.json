@@ -1,7 +1,7 @@
 {
-  "$comment": "번들 크기 예산(KB, gzip). npm run check:budget이 빌드 결과와 비교합니다. 2026-12 기준 실제 크기보다 약 10% 여유를 두었고, 카드 데이터는 정기 갱신으로 늘어날 수 있어 여유를 더 두었습니다.",
+  "$comment": "번들 크기 예산(KB, gzip). npm run check:budget이 빌드 결과와 비교합니다. 2026-12 기준 실제 크기보다 약 10% 여유를 두었습니다. 카드 데이터는 2026-12 재수집으로 카드가 1,450장에서 1,562장으로 늘고 전월실적·한도·단종 정보와 빠져 있던 연회비 숫자를 더해 94KB가 되어, 정기 갱신 여유를 두고 예산을 85KB에서 100KB로 올렸습니다.",
   "initialScriptKB": 105,
-  "catalogDataKB": 85,
+  "catalogDataKB": 100,
   "initialStyleKB": 31,
   "lazyChunkKB": 46
 }

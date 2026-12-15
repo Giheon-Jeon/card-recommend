@@ -8,6 +8,7 @@ import {
   type QuickAnswers,
 } from "@/lib/recommendation/quickRecommend";
 import { getRecommendableCatalogCards } from "@/lib/catalog/recommendableCards";
+import { catalogCards } from "@/lib/catalog/loadCatalog";
 import categories from "../../data/categories.json";
 
 const categoryIds = categories.map((c) => c.id);
@@ -76,6 +77,13 @@ describe("질문형 추천", () => {
     expect(sum(spending)).toBeGreaterThan(0);
     expect(picks.map((p) => p.evaluation.card.id)).toEqual(["cafe-card", "gas-card"]);
     expect(picks[0].topCategories[0].category).toBe("cafe");
+  });
+
+  it("추천 대상에는 단종 카드가 없다", () => {
+    const ids = new Set(getRecommendableCatalogCards().map((c) => c.id));
+    const discontinued = catalogCards.filter((e) => e.discontinued);
+    expect(discontinued.length).toBeGreaterThan(0);
+    expect(discontinued.some((e) => ids.has(`catalog-${e.sourceId}`))).toBe(false);
   });
 
   it("실제 카탈로그로 세 장을 추천한다", () => {
