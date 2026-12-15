@@ -174,6 +174,8 @@ export interface CatalogFilterOptions {
   issuer?: string;
   type?: string;
   hideInsufficient?: boolean;
+  /** 단종 카드 제외 */
+  hideDiscontinued?: boolean;
   /** 혜택 카테고리 (빈 배열이면 미적용) */
   benefitCategories?: CategoryId[];
   benefitCategoryMatch?: BenefitCategoryMatch;
@@ -266,7 +268,7 @@ export function searchCatalogIndexed(
   options: CatalogFilterOptions = {},
   index: CatalogSearchIndex = getDefaultCatalogIndex(),
 ): CatalogEntry[] {
-  const { query, issuer, type, hideInsufficient } = options;
+  const { query, issuer, type, hideInsufficient, hideDiscontinued } = options;
   const trimmedQuery = query?.trim().toLowerCase() ?? "";
 
   // 1. 후보군 ID 집합 산출
@@ -329,6 +331,9 @@ export function searchCatalogIndexed(
   // 2. 세부 정밀 조건 필터링 (완전 서브스트링 검증 및 부실 카드 제외)
   return sourceList.filter((c) => {
     if (hideInsufficient && !index.validInfoCardIds.has(c.sourceId)) {
+      return false;
+    }
+    if (hideDiscontinued && c.discontinued) {
       return false;
     }
     if (!matchesAdvancedFilters(c.sourceId, options, index)) {
