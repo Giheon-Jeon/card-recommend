@@ -11,6 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "test:e2e": "playwright test",
+    "check:budget": "tsx scripts/checkBundleBudget.ts",
     "fetch:catalog": "tsx scripts/fetchCardCatalog.ts"
   },
   "dependencies": {
@@ -21,6 +23,7 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.3.3",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",

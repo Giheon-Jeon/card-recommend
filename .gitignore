@@ -60,3 +60,7 @@ coverage/
 
 # Agent Temp
 .claude/
+
+# Playwright E2E 결과
+test-results/
+playwright-report/

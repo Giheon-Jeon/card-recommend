@@ -1,0 +1,7 @@
+{
+  "$comment": "번들 크기 예산(KB, gzip). npm run check:budget이 빌드 결과와 비교합니다. 2026-12 기준 실제 크기보다 약 10% 여유를 두었고, 카드 데이터는 정기 갱신으로 늘어날 수 있어 여유를 더 두었습니다.",
+  "initialScriptKB": 105,
+  "catalogDataKB": 85,
+  "initialStyleKB": 31,
+  "lazyChunkKB": 46
+}
