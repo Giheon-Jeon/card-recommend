@@ -2,7 +2,7 @@ import type { CatalogEntry } from "@/types/catalog";
 import type { CategoryId } from "@/types/card";
 import { catalogCards, isInfoInsufficient } from "@/lib/catalog/loadCatalog";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
-import { hasConfirmedPerformanceStandard, parsePerformanceTiers } from "@/lib/benefits/performanceTracker";
+import { getCardPerformanceTiers, hasConfirmedPerformanceStandard } from "@/lib/benefits/performanceTracker";
 
 /** 혜택 요약에 "전월실적 조건 없이" 류의 문구가 명시된 경우 */
 const NO_PERFORMANCE_PATTERN =
@@ -15,8 +15,8 @@ const NO_PERFORMANCE_PATTERN =
  * - 그 외에는 알 수 없음(undefined): 임의 기본 구간으로 채우지 않습니다.
  */
 export function deriveMinPerformance(entry: CatalogEntry): number | undefined {
-  if (hasConfirmedPerformanceStandard(entry.performanceStandard)) {
-    const tiers = parsePerformanceTiers(entry.performanceStandard, entry.category);
+  if (entry.spendTiers?.length || hasConfirmedPerformanceStandard(entry.performanceStandard)) {
+    const tiers = getCardPerformanceTiers(entry);
     return tiers.length > 0 ? tiers[0] : 0;
   }
   if (entry.benefitSummary && NO_PERFORMANCE_PATTERN.test(entry.benefitSummary)) {

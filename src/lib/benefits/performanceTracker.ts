@@ -25,70 +25,35 @@ export interface PerformanceProgress {
   targetTierAmount: number;
 }
 
+/** 실적 기준 문구가 없거나 금액을 읽지 못했을 때 카드 유형별로 가정하는 구간 */
+const DEFAULT_TIERS = { check: [200000, 500000, 800000], credit: [300000, 700000, 1000000] };
+const NO_REQUIREMENT_PATTERN = /조건\s*없음|무실적|실적\s*무관|기준\s*없음/;
+const MAN_PATTERN = /(\d+(?:\.\d+)?)\s*만(?:원)?/g;
+const WON_PATTERN = /(\d{1,3}(?:,\d{3})+|\d{5,})\s*원/g;
+
+/**
+ * 실적 기준 문구를 읽습니다. 조건 없음이면 [], 금액 구간이면 오름차순 금액, 읽을 수 없으면 null.
+ * parsePerformanceTiers와 hasConfirmedPerformanceStandard가 같은 규칙을 쓰도록 한곳에 둡니다.
+ */
+function readStandardText(standardText?: string): number[] | null {
+  const normalized = standardText?.trim().toLowerCase();
+  if (!normalized) return null;
+  if (NO_REQUIREMENT_PATTERN.test(normalized) || normalized === "0원" || normalized === "0") return [];
+
+  const amounts = new Set<number>();
+  for (const m of normalized.matchAll(MAN_PATTERN)) amounts.add(Math.round(parseFloat(m[1]) * 10000));
+  for (const m of normalized.matchAll(WON_PATTERN)) amounts.add(parseInt(m[1].replace(/,/g, ""), 10));
+  amounts.delete(0);
+  return amounts.size > 0 ? [...amounts].sort((a, b) => a - b) : null;
+}
+
 /**
  * 전월 실적 기준 텍스트를 파싱하여 원(KRW) 단위의 오름차순 실적 구간 배열을 추출합니다.
  * @param standardText 카드 전월 실적 조건 텍스트 (예: '전월 30만원 이상', '30만/70만/100만', '실적조건 없음')
  * @param fallbackCategory 카드 유형 ('체크', '신용' 등) - 텍스트가 없거나 파싱 불가 시 기본 구간 적용
  */
-export function parsePerformanceTiers(
-  standardText?: string,
-  fallbackCategory?: string,
-): number[] {
-  if (!standardText || !standardText.trim()) {
-    return fallbackCategory === "체크"
-      ? [200000, 500000, 800000]
-      : [300000, 700000, 1000000];
-  }
-
-  const normalized = standardText.trim().toLowerCase();
-
-  // '무실적', '실적조건 없음', '0원' 등 무조건 혜택 카드 감지
-  if (
-    normalized.includes("조건 없음") ||
-    normalized.includes("조건없음") ||
-    normalized.includes("무실적") ||
-    normalized.includes("실적 무관") ||
-    normalized.includes("실적무관") ||
-    normalized.includes("기준 없음") ||
-    normalized.includes("기준없음") ||
-    normalized === "0원" ||
-    normalized === "0"
-  ) {
-    return [];
-  }
-
-  const detectedAmounts = new Set<number>();
-
-  // 1. 'X만(원)' 패턴 매칭 (예: 30만, 70만원, 1.5만원, 100만)
-  const manRegex = /(\d+(?:\.\d+)?)\s*만(?:원)?/g;
-  let match: RegExpExecArray | null;
-  while ((match = manRegex.exec(standardText)) !== null) {
-    const value = Math.round(parseFloat(match[1]) * 10000);
-    if (value > 0) {
-      detectedAmounts.add(value);
-    }
-  }
-
-  // 2. 'X,XXX원' 또는 일반 원단위 금액 매칭 (예: 300,000원, 500000원)
-  const wonRegex = /(\d{1,3}(?:,\d{3})+|\d{5,})\s*원/g;
-  while ((match = wonRegex.exec(standardText)) !== null) {
-    const rawNumber = match[1].replace(/,/g, "");
-    const value = parseInt(rawNumber, 10);
-    if (value > 0) {
-      detectedAmounts.add(value);
-    }
-  }
-
-  const sortedTiers = Array.from(detectedAmounts).sort((a, b) => a - b);
-
-  // 파싱된 금액이 전혀 없는 경우 기본값 제공
-  if (sortedTiers.length === 0) {
-    return fallbackCategory === "체크"
-      ? [200000, 500000, 800000]
-      : [300000, 700000, 1000000];
-  }
-
-  return sortedTiers;
+export function parsePerformanceTiers(standardText?: string, fallbackCategory?: string): number[] {
+  return readStandardText(standardText) ?? [...(fallbackCategory === "체크" ? DEFAULT_TIERS.check : DEFAULT_TIERS.credit)];
 }
 
 /**
@@ -96,48 +61,25 @@ export function parsePerformanceTiers(
  * false인 경우 parsePerformanceTiers가 카드 유형별 임의 기본 구간을 반환합니다.
  */
 export function hasConfirmedPerformanceStandard(standardText?: string): boolean {
-  if (!standardText || !standardText.trim()) {
-    return false;
-  }
+  return readStandardText(standardText) !== null;
+}
 
-  const normalized = standardText.trim().toLowerCase();
-  if (
-    normalized.includes("조건 없음") ||
-    normalized.includes("조건없음") ||
-    normalized.includes("무실적") ||
-    normalized.includes("실적 무관") ||
-    normalized.includes("실적무관") ||
-    normalized.includes("기준 없음") ||
-    normalized.includes("기준없음") ||
-    normalized === "0원" ||
-    normalized === "0"
-  ) {
-    return true;
-  }
-
-  const manRegex = /(\d+(?:\.\d+)?)\s*만(?:원)?/g;
-  let match: RegExpExecArray | null;
-  while ((match = manRegex.exec(standardText)) !== null) {
-    if (Math.round(parseFloat(match[1]) * 10000) > 0) {
-      return true;
-    }
-  }
-
-  const wonRegex = /(\d{1,3}(?:,\d{3})+|\d{5,})\s*원/g;
-  while ((match = wonRegex.exec(standardText)) !== null) {
-    const value = parseInt(match[1].replace(/,/g, ""), 10);
-    if (value > 0) {
-      return true;
-    }
-  }
-
-  return false;
+/**
+ * 구간별 최소 실적 금액을 실적 구간 배열로 정리합니다(오름차순, 중복 제거).
+ * 모든 구간이 0원이면 실적 조건이 없는 카드([])이고, 0원 구간 위에 더 높은 구간이 있으면 0원 구간도 남겨
+ * "기본 혜택은 조건 없이, 일정 금액 이상이면 추가 혜택"인 카드가 미달성으로 보이지 않게 합니다.
+ */
+export function tiersFromMinSpends(minSpends: number[]): number[] {
+  const sorted = [...new Set(minSpends.map((m) => Math.max(0, m)))].sort((a, b) => a - b);
+  return sorted.some((m) => m > 0) ? sorted : [];
 }
 
 /**
  * CatalogEntry 객체로부터 전월 실적 구간 배열을 추출합니다.
+ * 수집한 구간(spendTiers)이 있으면 그것을, 없으면 실적 기준 문구를 읽습니다.
  */
 export function getCardPerformanceTiers(entry: CatalogEntry): number[] {
+  if (entry.spendTiers?.length) return tiersFromMinSpends(entry.spendTiers.map((t) => t.minSpend));
   return parsePerformanceTiers(entry.performanceStandard, entry.category);
 }
 

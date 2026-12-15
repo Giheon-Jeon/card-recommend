@@ -4,6 +4,7 @@ import {
   hasConfirmedPerformanceStandard,
   getCardPerformanceTiers,
   calculatePerformanceProgress,
+  tiersFromMinSpends,
 } from "@/lib/benefits/performanceTracker";
 import type { CatalogEntry } from "@/types/catalog";
 
@@ -49,6 +50,30 @@ describe("performanceTracker", () => {
         performanceStandard: "전월 50만원 이상",
       };
       expect(getCardPerformanceTiers(entry)).toEqual([500000]);
+    });
+
+    it("수집한 구간(spendTiers)이 있으면 문구보다 구간을 쓴다", () => {
+      const entry: CatalogEntry = {
+        sourceId: 101,
+        sourceUrl: "",
+        name: "구간 카드",
+        issuer: "테스트카드사",
+        category: "신용",
+        performanceStandard: "전월실적 조건 없음 (50만원 이상 시 추가 혜택)",
+        spendTiers: [{ minSpend: 0 }, { minSpend: 500000, monthlyCap: 20000 }],
+      };
+      // 기본 혜택은 조건 없이 받으므로 0원 구간을 남겨 미달성으로 보이지 않게 합니다.
+      expect(getCardPerformanceTiers(entry)).toEqual([0, 500000]);
+      expect(calculatePerformanceProgress(100000, getCardPerformanceTiers(entry)).status).toBe("met");
+    });
+  });
+
+  describe("tiersFromMinSpends", () => {
+    it("오름차순·중복 제거하고, 모두 0원이면 실적 조건 없음", () => {
+      expect(tiersFromMinSpends([500000, 300000, 300000])).toEqual([300000, 500000]);
+      expect(tiersFromMinSpends([0])).toEqual([]);
+      expect(tiersFromMinSpends([])).toEqual([]);
+      expect(tiersFromMinSpends([0, 300000])).toEqual([0, 300000]);
     });
   });
 
