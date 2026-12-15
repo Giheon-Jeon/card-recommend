@@ -110,6 +110,11 @@ export function CardDetailModal({
           <div>
             <p className="text-sm font-medium text-accent-ink">{entry.issuer || "카드사 미상"}</p>
             <h2 id="card-modal-title" className="mt-1 text-xl font-bold text-ink">{entry.name}</h2>
+            {entry.discontinued && (
+              <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-[13px] text-ink-muted" data-testid="discontinued-notice">
+                단종된 카드라 새로 발급받을 수 없어요. 이미 가지고 있다면 내 카드에 담아 계속 비교할 수 있습니다.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 rounded-xl bg-sunken p-4 text-sm">

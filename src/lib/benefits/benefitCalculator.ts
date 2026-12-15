@@ -86,7 +86,7 @@ export function serializeCardCacheKey(card: Card): string {
       const benefitsPart = (tier.benefits ?? [])
         .map((b) => `${b.category}:${b.rate}:${b.capPerMonth ?? ""}`)
         .join(",");
-      return `${tier.minSpend}[${benefitsPart}]`;
+      return `${tier.minSpend}/${tier.monthlyCap ?? ""}[${benefitsPart}]`;
     })
     .join("|");
 
@@ -162,6 +162,19 @@ export function evaluateCard(
       });
 
       totalMonthlyBenefit += cappedAmount;
+    }
+
+    // 구간별 월 통합 한도: 혜택 합계가 한도를 넘으면 카테고리별 혜택을 같은 비율로 줄입니다.
+    const tierCap = tier.monthlyCap;
+    if (tierCap !== undefined && Number.isFinite(tierCap) && tierCap >= 0 && totalMonthlyBenefit > tierCap) {
+      const ratio = totalMonthlyBenefit > 0 ? tierCap / totalMonthlyBenefit : 0;
+      for (const row of breakdown) {
+        if (row.benefitAmount > 0) {
+          row.benefitAmount *= ratio;
+          row.capped = true;
+        }
+      }
+      totalMonthlyBenefit = tierCap;
     }
   }
 

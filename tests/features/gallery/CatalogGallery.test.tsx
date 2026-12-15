@@ -1,6 +1,10 @@
 import { render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi } from "vitest";
 import { CatalogGallery } from "@/features/gallery/CatalogGallery";
+import { catalogCards } from "@/lib/catalog/loadCatalog";
+
+/** 기본 정렬에서 맨 앞에 보이는 판매 중인 카드 */
+const firstActiveCard = catalogCards.find((c) => !c.discontinued)!;
 
 describe("CatalogGallery Component Smoke Test", () => {
   const mockMyCards = {
@@ -113,24 +117,24 @@ describe("CatalogGallery Component Smoke Test", () => {
     const feeLabels = screen.getAllByText(/^연회비/);
     expect(feeLabels.length).toBeGreaterThan(0);
 
-    // 카탈로그에 실적 기준 데이터가 없으므로 "전월 30만원 이상" 같은 추정값을 사실처럼 보여주지 않음
+    // 카드사 기준이 아닌 추정 실적값("전월 30만원 이상" 같은 기본 구간)을 사실처럼 보여주지 않음
     expect(screen.queryAllByText("전월 30만원 이상")).toHaveLength(0);
     expect(screen.queryAllByText("전월 20만원 이상")).toHaveLength(0);
 
-    // 카드명 텍스트 확인 (첫 번째 카드 존재 여부)
-    const firstCardName = screen.getByText("신한카드 Hi-Point");
-    expect(firstCardName).toBeInTheDocument();
+    // 기본으로 단종 카드는 숨기므로, 판매 중인 첫 카드가 보여야 함
+    expect(screen.getByText(firstActiveCard.name)).toBeInTheDocument();
+    expect(screen.queryByText("신한카드 Hi-Point")).not.toBeInTheDocument();
   });
 
   it("카드 타일 클릭 시 카드 상세 정보 모달이 열리고 실적 구간별 혜택표가 렌더링되어야 한다", () => {
     render(<CatalogGallery myCards={mockMyCards} />);
 
-    // 신한카드 Hi-Point 타일 버튼 클릭
-    const cardButton = screen.getByRole("button", { name: /신한카드 Hi-Point 상세 정보 보기/ });
+    // 판매 중인 첫 카드 타일 버튼 클릭
+    const cardButton = screen.getByRole("button", { name: `${firstActiveCard.name} 상세 정보 보기` });
     fireEvent.click(cardButton);
 
     // 모달 타이틀 확인 (level 2 heading)
-    const modalTitle = screen.getByRole("heading", { level: 2, name: "신한카드 Hi-Point" });
+    const modalTitle = screen.getByRole("heading", { level: 2, name: firstActiveCard.name });
     expect(modalTitle).toBeInTheDocument();
 
     // 실적 구간별 혜택표 렌더링 확인
@@ -144,7 +148,7 @@ describe("CatalogGallery Component Smoke Test", () => {
     // 모달 닫기 버튼 클릭
     const closeButton = screen.getByRole("button", { name: "닫기" });
     fireEvent.click(closeButton);
-    expect(screen.queryByRole("heading", { level: 2, name: "신한카드 Hi-Point" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2, name: firstActiveCard.name })).not.toBeInTheDocument();
   });
 });
 

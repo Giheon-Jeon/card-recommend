@@ -230,11 +230,12 @@ describe("catalogEntryToCard", () => {
     const card = catalogEntryToCard(entry);
     for (const b of card.tiers[0].benefits) expect(b.rate).toBeLessThanOrEqual(1);
     expect(card.tiers[0].benefits.some((b) => b.category === "mobile")).toBe(false); // "KTX"≠"KT"
-    const r = evaluateCard(card, { transport: 3000 }, false);
+    // 실적 조건과 무관하게 혜택 계산만 확인합니다.
+    const r = evaluateCard({ ...card, tiers: [{ ...card.tiers[0], minSpend: 0 }] }, { transport: 3000 }, false);
     expect(r.breakdown.find((b) => b.category === "transport")!.benefitAmount).toBeLessThanOrEqual(3000);
   });
 
-  it("카탈로그 전체 카드(1,449장)에 대해 모든 혜택률은 1 이하이고 혜택 금액은 지출액을 초과하지 않는다", () => {
+  it("카탈로그 전체 카드에 대해 모든 혜택률은 1 이하이고 혜택 금액은 지출액을 초과하지 않는다", () => {
     const smallSpendProfile = Object.fromEntries(categories.map((c) => [c.id, 3000]));
 
     for (const entry of catalogCards) {
@@ -246,7 +247,8 @@ describe("catalogEntryToCard", () => {
         }
       }
 
-      const evaluation = evaluateCard(card, smallSpendProfile, false);
+      // 실적 조건과 무관하게 모든 혜택을 계산해 봅니다.
+      const evaluation = evaluateCard({ ...card, tiers: card.tiers.map((t) => ({ ...t, minSpend: 0 })) }, smallSpendProfile, false);
       for (const item of evaluation.breakdown) {
         expect(item.benefitAmount).toBeLessThanOrEqual(item.spend);
       }

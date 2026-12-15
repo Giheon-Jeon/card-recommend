@@ -111,20 +111,26 @@ card-recommend/
 
 - 모든 화면은 `data/catalog/cards-catalog.json`(카드고릴라에서 수집한 카탈로그)을 기준으로 동작합니다.
 - 카탈로그의 혜택 요약 문장을 키워드로 해석해 카테고리별 할인·적립률로 바꾼 뒤(`src/lib/catalog/cardConverter.ts`), 입력한 지출에 적용해 순혜택을 계산합니다.
-- 카탈로그에는 전월실적 구간 정보가 없어, 카탈로그 카드는 실적 조건 없이 혜택이 적용된다고 가정합니다. 구간별 혜택을 정확히 반영하려면 **내 카드 → 카드 직접 등록**을 사용하세요.
+- 카드마다 수집한 **전월실적 기준**에 못 미치면 혜택을 0원으로 보고, 실적 구간별 **월 통합 한도**와 혜택별 **월 한도**를 적용합니다. 한도를 찾지 못한 혜택은 카테고리마다 월 1만원으로 가정합니다.
+- **단종 카드**는 "전체 카드 중 추천"과 질문형 추천에서 빼고, 갤러리에서는 기본으로 숨깁니다(이미 가진 카드는 내 카드에서 계속 비교할 수 있습니다).
+- 해외에서만 쓰는 혜택은 국내 지출 기준 계산에서 뺍니다.
+- 구간마다 할인율이 달라지는 경우나 특정 가맹점(예: 11번가)에만 주는 혜택은 혜택 요약 문장만으로 구분하기 어려워 카테고리 전체 혜택으로 계산합니다. 정확히 반영하려면 **내 카드 → 카드 직접 등록**을 사용하세요.
 </details>
 
 <details>
 <summary><b>카드 카탈로그 수집</b></summary>
 
-`scripts/fetchCardCatalog.ts`는 카드고릴라 상세 페이지의 구조화 데이터(`application/ld+json`)에서 카드명·카드사·연회비·이미지·혜택 요약을 모아 `data/catalog/cards-catalog.json`에 저장합니다.
+`scripts/fetchCardCatalog.ts`는 카드고릴라에서 카드마다 두 곳을 읽어 `data/catalog/cards-catalog.json`에 저장합니다.
+- 상세 페이지의 구조화 데이터(`application/ld+json`): 카드명·카드사·연회비·이미지·혜택 요약
+- 상세 페이지가 쓰는 카드 API: 전월실적 기준·단종 여부·구간별 통합 한도·혜택별 월 한도 (해석 규칙: `src/lib/catalog/cardLimitParser.ts`)
 
 ```bash
-npm run fetch:catalog                 # 전체 수집
-npm run fetch:catalog -- --limit=50   # 개수 제한 (테스트용)
+npm run fetch:catalog                                    # 전체 수집
+npm run fetch:catalog -- --limit=50                      # 개수 제한 (테스트용)
+npm run fetch:catalog -- --api-cache=.cache/card-api     # API 응답을 저장해 두고 재사용
+npm run fetch:catalog -- --limits-only --api-cache=.cache/card-api  # 해석 규칙만 고쳤을 때: 요청 없이 실적·한도만 다시 만들기
 ```
-- 요청 사이에 0.3초 간격을 둡니다. 카드고릴라 이용약관을 주기적으로 확인하고 과도한 요청은 피해 주세요.
-- 전월실적 구간별 혜택은 수집하지 않습니다.
+- 요청 사이에 0.3초 간격을 둡니다. 카드고릴라 이용약관과 robots.txt를 주기적으로 확인하고 과도한 요청은 피해 주세요.
 </details>
 
 <details>

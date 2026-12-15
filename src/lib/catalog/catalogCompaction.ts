@@ -5,11 +5,13 @@
  * - fetchedAt: 카드마다의 수집 시각. 화면에는 가장 늦은 시각 하나만 "기준일"로 쓰므로(latestFetchedAt) 뺍니다.
  * - sourceUrl: 항상 카드고릴라 상세 주소 + sourceId 이므로 sourceId로 다시 만듭니다.
  * - imageUrl: 모두 같은 CDN 주소로 시작하므로 앞부분을 떼고 경로만 남깁니다.
+ * - performanceStandard: 전월실적 구간(spendTiers)으로 다시 만들 수 있으면 뺍니다. 실적 조건이 없는 카드는 빈 구간([])으로 표시합니다.
  *
  * 빌드 플러그인(vite.config.ts)이 compactCatalog를, 앱(loadCatalog)이 expandCatalogEntry를 사용합니다.
  * 이 파일은 vite.config.ts에서도 불러오므로 경로 별칭(@/)을 쓰지 않습니다.
  */
 import type { CatalogEntry } from "../../types/catalog.ts";
+import { describeSpendTiers } from "./performanceText.ts";
 
 export const CARD_DETAIL_URL_PREFIX = "https://www.card-gorilla.com/card/detail/";
 export const CARD_IMAGE_URL_PREFIX = "https://d1c5n4ri2guedi.cloudfront.net/";
@@ -37,6 +39,12 @@ export function compactCatalogEntry({ fetchedAt: _fetchedAt, sourceUrl, imageUrl
   if (imageUrl) {
     compact.imageUrl = imageUrl.startsWith(CARD_IMAGE_URL_PREFIX) ? imageUrl.slice(CARD_IMAGE_URL_PREFIX.length) : imageUrl;
   }
+  // 구간으로 다시 만들 수 있는 실적 문구는 뺍니다.
+  const tiers = rest.spendTiers ?? [];
+  if (rest.performanceStandard && rest.performanceStandard === describeSpendTiers(tiers)) {
+    delete compact.performanceStandard;
+    compact.spendTiers = tiers;
+  }
   return compact;
 }
 
@@ -45,9 +53,12 @@ export function compactCatalog(entries: RawCatalogEntry[]): CompactCatalogEntry[
 }
 
 export function expandCatalogEntry(entry: CompactCatalogEntry): CatalogEntry {
-  const { imageUrl } = entry;
+  const { imageUrl, spendTiers, ...rest } = entry;
   return {
-    ...entry,
+    ...rest,
+    // 빈 구간([])은 "실적 조건 없음"을 뜻하는 표시이므로 문구만 다시 만들고 구간은 없앱니다.
+    ...(spendTiers?.length ? { spendTiers } : {}),
+    ...(spendTiers && entry.performanceStandard === undefined ? { performanceStandard: describeSpendTiers(spendTiers) } : {}),
     sourceUrl: entry.sourceUrl ?? `${CARD_DETAIL_URL_PREFIX}${entry.sourceId}`,
     imageUrl: imageUrl && !/^https?:\/\//.test(imageUrl) ? `${CARD_IMAGE_URL_PREFIX}${imageUrl}` : imageUrl,
   };

@@ -11,6 +11,8 @@ export interface GalleryFilters {
   type: string;
   sort: CatalogSortOption;
   hideInsufficient: boolean;
+  /** 단종 카드도 보여줄지. 기본은 숨김 */
+  showDiscontinued: boolean;
   benefitCategories: CategoryId[];
   categoryMatch: BenefitCategoryMatch;
   maxAnnualFee?: number;
@@ -23,6 +25,7 @@ export const INITIAL_GALLERY_FILTERS: GalleryFilters = {
   type: "",
   sort: "default",
   hideInsufficient: false,
+  showDiscontinued: false,
   benefitCategories: [],
   categoryMatch: "any",
   maxAnnualFee: undefined,

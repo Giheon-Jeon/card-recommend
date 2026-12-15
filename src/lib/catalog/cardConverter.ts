@@ -1,4 +1,4 @@
-import type { Card, Benefit, BenefitType, CategoryId } from "@/types/card";
+import type { Card, Benefit, BenefitType, CategoryId, PerformanceTier } from "@/types/card";
 import type { CatalogEntry } from "@/types/catalog";
 import { KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/catalog/categoryKeywords";
 
@@ -17,6 +17,31 @@ export function isFallbackBenefitCard(card: Card): boolean {
  * 카탈로그 카드 정보(CatalogEntry)를 혜택 계산기용 카드 객체(Card)로 변환합니다.
  * 혜택 요약 텍스트를 파싱하여 카테고리별 할인/적립률과 유형을 추정합니다.
  */
+/**
+ * 해외에서만 쓰는 혜택("해외이용 5% 캐시백", "일본 3대 편의점 50% 캐시백")은 국내 지출 기준 계산에서 뺍니다.
+ * "국내/해외 택1"이나 "주유/통신/해외"처럼 국내 혜택과 함께 적힌 문구는 그대로 둡니다.
+ */
+const OVERSEAS_ONLY = /해외|일본|중국|미국|베트남|태국|대만|홍콩|유럽|국외|괌|사이판|싱가포르|필리핀/;
+export function isOverseasOnlyClause(clause: string): boolean {
+  return OVERSEAS_ONLY.test(clause) && !/국내|\//.test(clause);
+}
+
+/** 카드사 한도를 모를 때 카테고리별로 가정하는 월 혜택 한도(원) */
+export const DEFAULT_CATEGORY_CAP = 10000;
+
+/**
+ * 수집한 전월실적 구간이 있으면 구간마다 같은 혜택과 그 구간의 통합 한도를 씁니다.
+ * 실적 정보가 없는 카드는 실적 조건 없이(0원) 혜택이 적용된다고 가정합니다.
+ */
+function buildTiers(entry: CatalogEntry, benefits: Benefit[]): PerformanceTier[] {
+  if (!entry.spendTiers?.length) return [{ minSpend: 0, benefits }];
+  return entry.spendTiers.map(({ minSpend, monthlyCap }) => ({
+    minSpend,
+    ...(monthlyCap !== undefined ? { monthlyCap } : {}),
+    benefits,
+  }));
+}
+
 export function catalogEntryToCard(entry: CatalogEntry): Card {
   const benefits: Benefit[] = [];
 
@@ -26,6 +51,7 @@ export function catalogEntryToCard(entry: CatalogEntry): Card {
     const clauses = entry.benefitSummary.split(/(?<=(?:할인|적립|캐시백|포인트|마일|원|%|L))\s*[,+]\s*/);
 
     for (const clause of clauses) {
+      if (isOverseasOnlyClause(clause)) continue;
       const matchedCategories: CategoryId[] = [];
 
       // KEYWORD_MAP을 기반으로 단어 경계 및 오탐 예외가 적용된 카테고리 찾기
@@ -144,7 +170,8 @@ export function catalogEntryToCard(entry: CatalogEntry): Card {
               category: matchedCategory,
               type,
               rate,
-              capPerMonth: 10000, // 기본 월 한도
+              // 카드사 설명에서 찾은 월 한도, 없으면 기본 한도
+              capPerMonth: entry.categoryCaps?.[matchedCategory] ?? DEFAULT_CATEGORY_CAP,
               description: clause.trim(),
             };
             if (fixedPerUse !== undefined) {
@@ -182,11 +209,6 @@ export function catalogEntryToCard(entry: CatalogEntry): Card {
     annualFee: entry.annualFee || 0,
     excludedCategories: [],
     hasFallbackBenefitOnly,
-    tiers: [
-      {
-        minSpend: 0, // 시뮬레이션에서 바로 보일 수 있도록 실적 기준을 0으로 설정
-        benefits,
-      },
-    ],
+    tiers: buildTiers(entry, benefits),
   };
 }

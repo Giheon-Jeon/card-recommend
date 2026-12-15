@@ -96,6 +96,11 @@ export const CatalogCardTile = memo(function CatalogCardTile({
                   {entry.category}
                 </span>
               )}
+              {entry.discontinued && (
+                <span className="shrink-0 rounded bg-sunken px-1 text-[11px] leading-4 font-semibold text-ink-muted">
+                  단종
+                </span>
+              )}
             </p>
             <h3 className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-snug text-ink">
               {entry.name}

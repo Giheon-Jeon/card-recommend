@@ -66,7 +66,7 @@ export function CatalogGallery({ myCards, initialCompareIds, onOpenSimulatorWith
   }, [comparison]);
 
   const debouncedQuery = useDebounce(filters.query, 300);
-  const { issuer, type, hideInsufficient, benefitCategories, categoryMatch, maxAnnualFee, performance } = filters;
+  const { issuer, type, hideInsufficient, showDiscontinued, benefitCategories, categoryMatch, maxAnnualFee, performance } = filters;
   const filtered = useMemo(
     () =>
       searchCatalogIndexed({
@@ -74,12 +74,13 @@ export function CatalogGallery({ myCards, initialCompareIds, onOpenSimulatorWith
         issuer: issuer || undefined,
         type: type || undefined,
         hideInsufficient,
+        hideDiscontinued: !showDiscontinued,
         benefitCategories,
         benefitCategoryMatch: categoryMatch,
         maxAnnualFee,
         performance,
       }),
-    [debouncedQuery, issuer, type, hideInsufficient, benefitCategories, categoryMatch, maxAnnualFee, performance],
+    [debouncedQuery, issuer, type, hideInsufficient, showDiscontinued, benefitCategories, categoryMatch, maxAnnualFee, performance],
   );
   const sorted = useMemo(() => sortCatalog(filtered, filters.sort), [filtered, filters.sort]);
 
@@ -95,7 +96,9 @@ export function CatalogGallery({ myCards, initialCompareIds, onOpenSimulatorWith
   const resetFilters = () => updateFilters({ ...INITIAL_GALLERY_FILTERS, sort: filters.sort });
 
   const advancedActiveCount = countAdvancedFilters(filters);
-  const hasActiveFilter = Boolean(filters.query || issuer || type || hideInsufficient || advancedActiveCount > 0);
+  const hasActiveFilter = Boolean(
+    filters.query || issuer || type || hideInsufficient || showDiscontinued || advancedActiveCount > 0,
+  );
 
   return (
     <section className="flex flex-col gap-4">
@@ -211,6 +214,20 @@ export function CatalogGallery({ myCards, initialCompareIds, onOpenSimulatorWith
 
           <button
             type="button"
+            onClick={() => updateFilters({ showDiscontinued: !showDiscontinued })}
+            aria-pressed={showDiscontinued}
+            className={`flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors ${
+              showDiscontinued
+                ? "border-accent bg-accent-soft text-accent-ink"
+                : "border-line bg-surface text-ink-muted hover:border-line-strong hover:text-ink"
+            }`}
+          >
+            {showDiscontinued && <Check className="h-4 w-4" aria-hidden="true" strokeWidth={2.5} />}
+            단종 카드 포함
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowAdvanced((v) => !v)}
             aria-expanded={showAdvanced}
             aria-controls="catalog-advanced-filters"
@@ -240,6 +257,7 @@ export function CatalogGallery({ myCards, initialCompareIds, onOpenSimulatorWith
           <p className="text-sm text-ink-subtle" aria-live="polite" data-testid="catalog-result-count">
             총 <span className="num font-semibold text-ink">{filtered.length.toLocaleString()}</span>개 카드
             {hideInsufficient && <span className="ml-1">(연회비·혜택 정보가 없는 카드 제외)</span>}
+            {!showDiscontinued && <span className="ml-1">· 단종 카드 제외</span>}
           </p>
           <CatalogFreshnessNote />
         </div>

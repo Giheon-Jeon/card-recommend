@@ -176,3 +176,20 @@ describe("catalogIndex - 고급 필터 (#144)", () => {
     expect(counts.performance["500000"]).toBe(2);
   });
 });
+
+describe("단종 카드 제외", () => {
+  const cards: CatalogEntry[] = [
+    { sourceId: 1, sourceUrl: "", name: "현행 카드", issuer: "A카드", category: "신용", annualFee: 0, benefitSummary: "커피 10% 할인" },
+    { sourceId: 2, sourceUrl: "", name: "단종 카드", issuer: "A카드", category: "신용", annualFee: 0, benefitSummary: "커피 10% 할인", discontinued: true },
+  ];
+  const index = buildCatalogIndex(cards);
+
+  it("hideDiscontinued면 단종 카드를 뺀다", () => {
+    expect(searchCatalogIndexed({ hideDiscontinued: true }, index).map((c) => c.sourceId)).toEqual([1]);
+    expect(searchCatalogIndexed({ query: "카드", hideDiscontinued: true }, index).map((c) => c.sourceId)).toEqual([1]);
+  });
+
+  it("옵션이 없으면 단종 카드도 보여준다", () => {
+    expect(searchCatalogIndexed({}, index)).toHaveLength(2);
+  });
+});

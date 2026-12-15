@@ -65,7 +65,8 @@ export function summarizeMyCards(entries: CatalogEntry[], { spendOf, defaultSpen
     statusById.set(entry.sourceId, { tiers, spend, progress, renewal, meta });
 
     if (progress.status === "max") overview.maxCount++;
-    if (progress.status === "max" || progress.status === "met") overview.metCount++;
+    // 실적 조건이 없는 카드(none)도 조건을 채운 것으로 셉니다.
+    if (progress.status !== "unmet") overview.metCount++;
     if (progress.status === "unmet") overview.unmetCount++;
     if (renewal.annualFeeDday?.isUrgent) overview.urgentAnnualFeeCount++;
     if (entry.annualFee !== undefined) overview.knownFeeCount++;
