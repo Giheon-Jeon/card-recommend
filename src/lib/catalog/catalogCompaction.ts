@@ -2,7 +2,7 @@
  * 카드 카탈로그(data/catalog/cards-catalog.json)를 번들에 넣기 전에 줄이고, 앱에서 다시 펼칩니다.
  *
  * 원본에는 화면에서 쓰지 않거나 다른 값으로 만들 수 있는 필드가 많아 번들의 약 30%를 차지합니다.
- * - fetchedAt: 수집 시각. 화면에서 쓰지 않으므로 뺍니다.
+ * - fetchedAt: 카드마다의 수집 시각. 화면에는 가장 늦은 시각 하나만 "기준일"로 쓰므로(latestFetchedAt) 뺍니다.
  * - sourceUrl: 항상 카드고릴라 상세 주소 + sourceId 이므로 sourceId로 다시 만듭니다.
  * - imageUrl: 모두 같은 CDN 주소로 시작하므로 앞부분을 떼고 경로만 남깁니다.
  *
@@ -19,6 +19,15 @@ export type CompactCatalogEntry = Omit<CatalogEntry, "sourceUrl"> & { sourceUrl?
 
 interface RawCatalogEntry extends CatalogEntry {
   fetchedAt?: string;
+}
+
+/** 카탈로그에서 가장 늦은 수집 시각(ISO 문자열). 화면의 "카드 정보 기준일"에 씁니다. */
+export function latestFetchedAt(entries: { fetchedAt?: string }[]): string | null {
+  let latest: string | null = null;
+  for (const { fetchedAt } of entries) {
+    if (fetchedAt && !Number.isNaN(Date.parse(fetchedAt)) && (!latest || fetchedAt > latest)) latest = fetchedAt;
+  }
+  return latest;
 }
 
 export function compactCatalogEntry({ fetchedAt: _fetchedAt, sourceUrl, imageUrl, ...rest }: RawCatalogEntry): CompactCatalogEntry {

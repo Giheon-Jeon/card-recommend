@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
-import { compactCatalog } from './src/lib/catalog/catalogCompaction.ts'
+import { compactCatalog, latestFetchedAt } from './src/lib/catalog/catalogCompaction.ts'
 
 const rootDir = import.meta.dirname
 
@@ -99,8 +99,16 @@ function compactCatalogPlugin(): Plugin {
   }
 }
 
+/** 카탈로그 수집 기준일. 번들에서는 fetchedAt을 빼므로 빌드할 때 한 번 계산해 상수로 넣습니다. */
+const catalogFetchedAt = latestFetchedAt(
+  JSON.parse(fs.readFileSync(path.resolve(rootDir, 'data/catalog/cards-catalog.json'), 'utf-8')),
+)
+
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __CATALOG_FETCHED_AT__: JSON.stringify(catalogFetchedAt),
+  },
   plugins: [compactCatalogPlugin(), react(), tailwindcss(), cardTrackerPwaPlugin()],
   resolve: {
     alias: {
