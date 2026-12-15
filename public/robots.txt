@@ -1,0 +1,5 @@
+# 모든 검색 엔진의 수집을 허용합니다.
+User-agent: *
+Allow: /
+
+Sitemap: https://card-recommend-weld.vercel.app/sitemap.xml
