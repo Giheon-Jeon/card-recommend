@@ -8,6 +8,7 @@ export interface DiffableEntry {
   issuer?: string;
   annualFee?: number;
   benefitSummary?: string;
+  discontinued?: boolean;
 }
 
 export interface CatalogDiff {
@@ -16,6 +17,8 @@ export interface CatalogDiff {
   added: DiffableEntry[];
   removed: DiffableEntry[];
   feeChanged: { entry: DiffableEntry; before?: number; after?: number }[];
+  /** 이번에 새로 단종된 카드 */
+  discontinued: DiffableEntry[];
   benefitChangedCount: number;
 }
 
@@ -31,6 +34,7 @@ export function diffCatalog(oldEntries: DiffableEntry[], newEntries: DiffableEnt
     added: [],
     removed: [],
     feeChanged: [],
+    discontinued: [],
     benefitChangedCount: 0,
   };
 
@@ -44,6 +48,7 @@ export function diffCatalog(oldEntries: DiffableEntry[], newEntries: DiffableEnt
       diff.feeChanged.push({ entry, before: before.annualFee, after: entry.annualFee });
     }
     if ((before.benefitSummary ?? "") !== (entry.benefitSummary ?? "")) diff.benefitChangedCount++;
+    if (entry.discontinued && !before.discontinued) diff.discontinued.push(entry);
   }
   for (const entry of oldEntries) {
     if (!newById.has(entry.sourceId)) diff.removed.push(entry);
@@ -82,10 +87,12 @@ export function formatDiffMarkdown(diff: CatalogDiff, fetchedDate: string): stri
     `| 카드 수 | ${diff.oldCount} → ${diff.newCount} |`,
     `| 새 카드 | ${diff.added.length} |`,
     `| 사라진 카드 | ${diff.removed.length} |`,
+    `| 새로 단종 | ${diff.discontinued.length} |`,
     `| 연회비 변경 | ${diff.feeChanged.length} |`,
     `| 혜택 요약 변경 | ${diff.benefitChangedCount} |`,
     list("새 카드", diff.added.map(label)),
-    list("사라진 카드 (단종 또는 출처에서 삭제)", diff.removed.map(label)),
+    list("사라진 카드 (출처에서 삭제)", diff.removed.map(label)),
+    list("새로 단종된 카드", diff.discontinued.map(label)),
     list(
       "연회비 변경",
       diff.feeChanged.map(({ entry, before, after }) => `${label(entry)}: ${won(before)} → ${won(after)}`),

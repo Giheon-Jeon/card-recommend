@@ -15,6 +15,7 @@ import { replaceStoredSpending, type ConsumedShareLink } from "@/lib/share/share
 import { categories } from "@/lib/catalog/loadCatalog";
 import type { SpendingProfile } from "@/types/card";
 import type { SharedSpendingNotice } from "@/features/simulator/SimulatorPage";
+import { useCardChanges } from "@/lib/my-cards/cardChanges";
 
 const MyCardsPage = lazy(() =>
   import("@/features/my-cards/MyCardsPage").then((m) => ({ default: m.MyCardsPage })),
@@ -99,6 +100,7 @@ function AppContent({ initialShare }: AppProps) {
   }, [initialShare, toast]);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
   const myCards = useMyCards();
+  const { changes: cardChanges } = useCardChanges(myCards.ids);
   // 질문형 추천에서 넘어온 예상 지출 안내 (없으면 공유 링크 안내를 씁니다)
   const [quizSpendingNotice, setQuizSpendingNotice] = useState<SharedSpendingNotice | null>(null);
 
@@ -167,6 +169,12 @@ function AppContent({ initialShare }: AppProps) {
                   <span className="flex items-center gap-1.5">
                     {t.label}
                     {t.id === "myCards" && myCards.ids.length > 0 && <CountBadge count={myCards.ids.length} />}
+                    {t.id === "myCards" && cardChanges.length > 0 && (
+                      <span className="relative -ml-1 flex h-2 w-2" data-testid="card-change-dot">
+                        <span className="h-2 w-2 rounded-full bg-mark" aria-hidden="true" />
+                        <span className="sr-only">정보가 바뀐 카드 {cardChanges.length}장</span>
+                      </span>
+                    )}
                   </span>
                   {/* 선택 표시줄: 고른 탭에서 가운데부터 양옆으로 펼쳐집니다 */}
                   <span

@@ -60,6 +60,15 @@ describe("카탈로그 비교 (정기 갱신 PR 요약)", () => {
     expect(diff.benefitChangedCount).toBe(1);
   });
 
+  it("이번에 새로 단종된 카드만 따로 모은다", () => {
+    const diff = diffCatalog(
+      [card(1, "A"), { ...card(2, "B"), discontinued: true }],
+      [{ ...card(1, "A"), discontinued: true }, { ...card(2, "B"), discontinued: true }],
+    );
+    expect(diff.discontinued.map((e) => e.name)).toEqual(["A"]);
+    expect(formatDiffMarkdown(diff, "2026-12-16")).toContain("### 새로 단종된 카드 (1)");
+  });
+
   it("카드 수가 10% 넘게 줄거나 0장이면 갱신을 멈춘다", () => {
     const old = Array.from({ length: 100 }, (_, i) => card(i, `카드${i}`));
     expect(findDiffProblem(diffCatalog(old, old.slice(0, 95)))).toBeNull();

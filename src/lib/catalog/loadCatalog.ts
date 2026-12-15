@@ -88,6 +88,11 @@ export function splitBenefitSummary(summary?: string): string[] {
 
 const catalogBySourceId = new Map(catalogCards.map((entry) => [entry.sourceId, entry]));
 
+/** 카탈로그 카드 고유 번호(sourceId)로 항목을 찾습니다. */
+export function findCatalogEntry(sourceId: number): CatalogEntry | undefined {
+  return catalogBySourceId.get(sourceId);
+}
+
 /** 시뮬레이터용 Card id("catalog-<sourceId>")로 원본 카탈로그 항목을 찾습니다. */
 export function findCatalogEntryByCardId(cardId: string): CatalogEntry | undefined {
   const match = /^catalog-(\d+)$/.exec(cardId);

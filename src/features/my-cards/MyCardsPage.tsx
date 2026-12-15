@@ -14,6 +14,8 @@ import { MyCardRow } from "@/features/my-cards/MyCardRow";
 import { CustomCardsSection } from "@/features/my-cards/CustomCardsSection";
 import { ImportBackupDialog } from "@/features/my-cards/ImportBackupDialog";
 import { SignedWon } from "@/features/my-cards/SignedWon";
+import { CardChangeNotice } from "@/features/my-cards/CardChangeNotice";
+import { useCardChanges } from "@/lib/my-cards/cardChanges";
 
 /** 실적·연회비 손익 계산에 쓰는 기본 월 지출액 */
 const DEFAULT_MONTHLY_SPEND = 500000;
@@ -55,6 +57,7 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
     [entries, cardSpends, globalSpend, myCards.getCardMeta, currentDate],
   );
   const issuerStats = useMemo(() => groupByIssuer(entries), [entries]);
+  const { changes, acknowledge } = useCardChanges(myCards.ids);
 
   const loadSimulatorSpend = () => {
     const total = Object.values(readStoredSpending(categories)).reduce((sum, val) => sum + val, 0);
@@ -120,6 +123,8 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
         data-testid="my-cards-file-input"
         onChange={restoreBackup}
       />
+
+      <CardChangeNotice changes={changes} onAcknowledge={acknowledge} />
 
       {entries.length === 0 ? (
         <div className="flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line-strong px-6 py-20 text-center">
