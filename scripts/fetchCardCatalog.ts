@@ -13,7 +13,9 @@ import { join } from "node:path";
 
 const SITEMAP_URL = "https://www.card-gorilla.com/sitemap-cards.xml";
 const DETAIL_URL = (id: number) => `https://www.card-gorilla.com/card/detail/${id}`;
-const USER_AGENT = "card-recommend-catalog-bot/1.0 (+personal project; contact: jgh030814@gmail.com)";
+// 연락처는 코드에 적지 않고, 필요하면 CATALOG_CONTACT 환경 변수(예: GitHub 저장소 변수)로 넣습니다.
+const CONTACT = process.env.CATALOG_CONTACT?.trim() || "https://card-recommend-weld.vercel.app/";
+const USER_AGENT = `card-recommend-catalog-bot/1.0 (+personal project; contact: ${CONTACT})`;
 const OUTPUT_DIR = join(process.cwd(), "data", "catalog");
 const OUTPUT_FILE = join(OUTPUT_DIR, "cards-catalog.json");
 const REQUEST_INTERVAL_MS = 300;

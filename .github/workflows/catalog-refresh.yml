@@ -1,0 +1,76 @@
+name: Catalog Refresh
+
+# 매달 카드 정보를 다시 수집해, 바뀐 내용을 요약한 PR을 엽니다. 머지는 사람이 확인한 뒤에 합니다.
+# - 수집 결과 카드 수가 크게 줄면(출처 사이트 구조 변경 등) PR을 만들지 않고 실패합니다.
+# - 이 워크플로가 만든 PR에서는 GitHub 정책상 다른 워크플로(CI)가 자동으로 돌지 않으므로,
+#   PR을 만들기 전에 여기서 lint·타입 검사·테스트·빌드를 직접 확인합니다.
+# - 저장소 설정 > Actions > General에서 "Allow GitHub Actions to create and approve pull requests"를 켜야 합니다.
+# - 수집 요청에 연락처를 넣으려면 저장소 변수 CATALOG_CONTACT를 설정합니다(없으면 사이트 주소를 씁니다).
+
+on:
+  schedule:
+    - cron: "0 18 1 * *" # 매달 2일 03:00 (한국 시간)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: catalog-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+    - name: Checkout Source Code
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    - name: Use Node.js 22.x
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: 22.x
+        cache: 'npm'
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Collect card catalog
+      env:
+        CATALOG_CONTACT: ${{ vars.CATALOG_CONTACT }}
+      run: npm run fetch:catalog -- --concurrency=2
+
+    - name: Compare with previous catalog
+      run: |
+        git show HEAD:data/catalog/cards-catalog.json > "$RUNNER_TEMP/old-catalog.json"
+        npx tsx scripts/catalogDiff.ts "$RUNNER_TEMP/old-catalog.json" data/catalog/cards-catalog.json "$RUNNER_TEMP/summary.md"
+
+    - name: Verify (lint, type check, tests, build)
+      run: |
+        npm run lint
+        npx tsc -b
+        npm test
+        npm run build
+
+    - name: Open pull request
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        if git diff --quiet -- data/catalog; then
+          echo "바뀐 내용이 없어 PR을 만들지 않습니다."
+          exit 0
+        fi
+        DATE="$(date -u +%Y-%m-%d)"
+        BRANCH="chore/catalog-refresh-$(date -u +%Y%m%d)"
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git checkout -b "$BRANCH"
+        git add data/catalog/cards-catalog.json
+        git commit -m "chore: 카드 카탈로그 정기 갱신 ($DATE)"
+        git push origin "$BRANCH"
+        gh pr create --base main --head "$BRANCH" \
+          --title "chore: 카드 카탈로그 정기 갱신 ($DATE)" \
+          --body-file "$RUNNER_TEMP/summary.md"
