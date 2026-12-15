@@ -6,6 +6,7 @@ import { categories, getCategoryLabel, formatPerformanceStandard } from "@/lib/c
 import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { analyzeBreakEven, estimateMonthlyBenefitFromCard } from "@/lib/benefits/benefitCalculator";
 import { getExclusionsForCatalogEntry } from "@/lib/catalog/cardExclusionParser";
+import { catalogFetchedAt, formatCatalogDate } from "@/lib/catalog/catalogFreshness";
 
 interface CardDetailModalProps {
   entry: CatalogEntry | null;
@@ -133,6 +134,9 @@ export function CardDetailModal({
                   카드고릴라 제공 ↗
                 </a>
               </p>
+              {catalogFetchedAt && (
+                <p className="mt-0.5 text-[11px] text-ink-subtle">{formatCatalogDate(catalogFetchedAt)} 기준</p>
+              )}
             </div>
             {entry.annualFeeText && (
               <div className="col-span-2">

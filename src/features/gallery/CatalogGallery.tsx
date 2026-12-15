@@ -14,6 +14,7 @@ import { CardComparisonModal } from "@/features/gallery/CardComparisonModal";
 import { AdvancedFilterPanel, ActiveFilterChips } from "@/features/gallery/AdvancedFilterPanel";
 import { useCardComparison } from "@/features/gallery/useCardComparison";
 import { useTiltDelegation } from "@/features/gallery/useTiltDelegation";
+import { CatalogFreshnessNote } from "@/features/gallery/CatalogFreshnessNote";
 import { countAdvancedFilters, INITIAL_GALLERY_FILTERS, type GalleryFilters } from "@/features/gallery/galleryFilters";
 
 const PAGE_SIZE = 20;
@@ -205,10 +206,13 @@ export function CatalogGallery({ myCards, initialCompareIds }: CatalogGalleryPro
       </div>
 
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-sm text-ink-subtle" aria-live="polite" data-testid="catalog-result-count">
-          총 <span className="num font-semibold text-ink">{filtered.length.toLocaleString()}</span>개 카드
-          {hideInsufficient && <span className="ml-1">(연회비·혜택 정보가 없는 카드 제외)</span>}
-        </p>
+        <div className="flex flex-col gap-0.5">
+          <p className="text-sm text-ink-subtle" aria-live="polite" data-testid="catalog-result-count">
+            총 <span className="num font-semibold text-ink">{filtered.length.toLocaleString()}</span>개 카드
+            {hideInsufficient && <span className="ml-1">(연회비·혜택 정보가 없는 카드 제외)</span>}
+          </p>
+          <CatalogFreshnessNote />
+        </div>
         {hasActiveFilter && (
           <button
             type="button"
