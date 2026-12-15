@@ -29,6 +29,8 @@ export interface Benefit {
 export interface PerformanceTier {
   /** 이 구간의 혜택을 받기 위한 전월실적 최소 금액 (원) */
   minSpend: number;
+  /** 이 구간의 월 통합 혜택 한도(원). 카테고리별 혜택 합계가 이 금액을 넘지 않습니다. */
+  monthlyCap?: number;
   benefits: Benefit[];
 }
 
