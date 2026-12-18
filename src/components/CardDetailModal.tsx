@@ -7,6 +7,7 @@ import { useModalBehavior } from "@/hooks/useModalBehavior";
 import { analyzeBreakEven, estimateMonthlyBenefitFromCard } from "@/lib/benefits/benefitCalculator";
 import { getExclusionsForCatalogEntry } from "@/lib/catalog/cardExclusionParser";
 import { catalogFetchedAt, formatCatalogDate } from "@/lib/catalog/catalogFreshness";
+import { eligibilityRestriction } from "@/lib/catalog/eligibility";
 
 interface CardDetailModalProps {
   entry: CatalogEntry | null;
@@ -113,6 +114,11 @@ export function CardDetailModal({
             {entry.discontinued && (
               <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-[13px] text-ink-muted" data-testid="discontinued-notice">
                 단종된 카드라 새로 발급받을 수 없어요. 이미 가지고 있다면 내 카드에 담아 계속 비교할 수 있습니다.
+              </p>
+            )}
+            {eligibilityRestriction(entry) && (
+              <p className="mt-2 rounded-lg bg-sunken px-3 py-2 text-[13px] text-ink-muted" data-testid="eligibility-notice">
+                {eligibilityRestriction(entry)} 카드라 "전체 카드 추천"에서는 빼고 계산해요. 대상이라면 내 카드에 담아 비교할 수 있습니다.
               </p>
             )}
           </div>

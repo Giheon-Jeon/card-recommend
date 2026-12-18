@@ -4,6 +4,7 @@ import type { CatalogEntry } from "@/types/catalog";
 import { formatWon } from "@/lib/format";
 import { splitBenefitSummary } from "@/lib/catalog/loadCatalog";
 import { revealOnScroll } from "@/features/gallery/revealOnScroll";
+import { eligibilityRestriction } from "@/lib/catalog/eligibility";
 
 /** 상세 창이 카드 자리에서 커지며 열리도록 넘겨주는 카드의 화면 위치 */
 export interface TileOrigin {
@@ -35,6 +36,7 @@ export const CatalogCardTile = memo(function CatalogCardTile({
   const showImage = entry.imageUrl && !imgError;
   const benefits = splitBenefitSummary(entry.benefitSummary);
   const hiddenCount = Math.max(0, benefits.length - VISIBLE_BENEFITS);
+  const restriction = eligibilityRestriction(entry);
   // 담기 상태가 바뀔 때만 아이콘이 튀어나오게 합니다. (처음 그릴 때는 그대로)
   const [prevInMyCards, setPrevInMyCards] = useState(inMyCards);
   const [toggleCount, setToggleCount] = useState(0);
@@ -99,6 +101,14 @@ export const CatalogCardTile = memo(function CatalogCardTile({
               {entry.discontinued && (
                 <span className="shrink-0 rounded bg-sunken px-1 text-[11px] leading-4 font-semibold text-ink-muted">
                   단종
+                </span>
+              )}
+              {restriction && (
+                <span
+                  className="shrink-0 rounded bg-sunken px-1 text-[11px] leading-4 font-semibold text-ink-muted"
+                  title={restriction}
+                >
+                  대상 한정
                 </span>
               )}
             </p>
