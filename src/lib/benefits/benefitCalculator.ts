@@ -121,8 +121,8 @@ export function evaluateCard(
   spending: SpendingProfile,
   useCache = true,
 ): CardEvaluation {
-  const cardKey = serializeCardCacheKey(card);
-  const cacheKey = `${cardKey}__${serializeSpendingProfile(spending)}`;
+  // 캐시를 쓰지 않을 때는 키를 만들지 않습니다. (카드·지출 직렬화 비용이 계산보다 큼)
+  const cacheKey = useCache ? `${serializeCardCacheKey(card)}__${serializeSpendingProfile(spending)}` : "";
 
   if (useCache && benefitEvaluationCache.has(cacheKey)) {
     cacheHits++;

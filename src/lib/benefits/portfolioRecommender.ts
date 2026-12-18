@@ -6,7 +6,7 @@ import type {
   CategoryAssignment,
   CardPortfolioAllocation,
 } from "@/types/portfolio";
-import { calculateQualifyingSpend, findApplicableTierIndex } from "@/lib/benefits/benefitCalculator";
+import { calculateQualifyingSpend, evaluateCard } from "@/lib/benefits/benefitCalculator";
 import { rankCards } from "@/lib/benefits/recommender";
 
 /** 포트폴리오 추천 탐색 옵션 */
@@ -54,10 +54,6 @@ export function evaluateCombination(
   if (activeEntries.length === 0 || cards.length < 2) {
     return null;
   }
-
-  const combinationSize = cards.length as PortfolioSize;
-  const cardAllocationsMap = new Map<string, SpendingProfile>();
-  cards.forEach((c) => cardAllocationsMap.set(c.id, {}));
 
   // 각 카테고리별로 가장 유리한 카드와 2순위 카드의 혜택 차이를 계산
   const categoryDecisions: Array<{
@@ -114,7 +110,7 @@ export function evaluateCombination(
   const currentSpendPerCard = new Map<string, number>();
   cards.forEach((c) => currentSpendPerCard.set(c.id, 0));
 
-  const assignments: CategoryAssignment[] = [];
+  const plan: PlannedAssignment[] = [];
 
   for (const decision of categoryDecisions) {
     let chosenCard: Card;
@@ -141,107 +137,79 @@ export function evaluateCombination(
       });
     }
 
-    // 배분 저장
-    const cardProfile = cardAllocationsMap.get(chosenCard.id)!;
-    cardProfile[decision.category] = (cardProfile[decision.category] || 0) + decision.spend;
-
     const prevTotal = currentSpendPerCard.get(chosenCard.id) ?? 0;
     currentSpendPerCard.set(chosenCard.id, prevTotal + decision.spend);
-
-    assignments.push({
-      category: decision.category,
-      assignedCard: chosenCard,
-      spend: decision.spend,
-      benefitAmount: 0, // 아래 카드별 최종 평가에서 계산
-      rate: decision.bestRate,
-    });
+    plan.push({ category: decision.category, spend: decision.spend, card: chosenCard });
   }
 
-  // 조합 내 모든 카드가 최소 1개 이상의 카테고리를 담당해야 실질적인 포트폴리오로 인정
-  for (const card of cards) {
-    const spend = currentSpendPerCard.get(card.id) ?? 0;
-    if (spend === 0) {
-      return null;
-    }
-  }
+  return buildPortfolio(cards, plan, singleBestNetBenefit);
+}
 
-  // 각 카드별 실적 충족 여부 및 최종 혜택 계산
+/** 카테고리 하나를 어느 카드로 결제할지 */
+export interface PlannedAssignment {
+  category: CategoryId;
+  spend: number;
+  card: Card;
+}
+
+/**
+ * 배분 계획대로 카드마다 결제했을 때의 혜택을 계산합니다.
+ * 카드별 혜택은 단일 카드 추천과 같은 계산(evaluateCard: 실적 구간, 카테고리 월 한도, 구간별 월 통합 한도)을 씁니다.
+ * 조합의 모든 카드가 카테고리를 하나 이상 맡아야 하며, 아니면 null.
+ */
+export function buildPortfolio(
+  cards: Card[],
+  plan: PlannedAssignment[],
+  singleBestNetBenefit = 0,
+): PortfolioRecommendation | null {
+  if (cards.length < 2 || cards.some((card) => !plan.some((p) => p.card.id === card.id))) return null;
+
+  const assignments: CategoryAssignment[] = plan.map((p) => ({
+    category: p.category,
+    assignedCard: p.card,
+    spend: p.spend,
+    benefitAmount: 0,
+    rate: 0,
+  }));
+
   const cardAllocations: CardPortfolioAllocation[] = [];
   let totalMonthlyBenefit = 0;
   let totalAnnualFee = 0;
   let totalSpend = 0;
 
   for (const card of cards) {
-    const allocatedProfile = cardAllocationsMap.get(card.id)!;
-    const allocatedSpend = currentSpendPerCard.get(card.id) ?? 0;
-    totalSpend += allocatedSpend;
-    totalAnnualFee += card.annualFee;
+    const mine = assignments.filter((a) => a.assignedCard.id === card.id);
+    const allocatedProfile: SpendingProfile = Object.fromEntries(mine.map((a) => [a.category, a.spend]));
+    const allocatedSpend = mine.reduce((sum, a) => sum + a.spend, 0);
+    // 조합마다 배분이 달라 캐시에 다시 맞을 일이 거의 없으므로, 캐시 키를 만드는 비용을 아낍니다.
+    const evaluation = evaluateCard(card, allocatedProfile, false);
+    const tier = evaluation.tierIndex !== null ? card.tiers[evaluation.tierIndex] : undefined;
 
-    const qualifyingSpend = calculateQualifyingSpend(card, allocatedProfile);
-    const tierIndex = findApplicableTierIndex(card, qualifyingSpend);
-    const meetsMinimum = tierIndex !== null;
-
-    let cardMonthlyBenefit = 0;
-    const assignedCategories: CategoryId[] = [];
-
-    if (meetsMinimum && tierIndex !== null) {
-      const tier = card.tiers[tierIndex];
-      for (const [cat, sp] of Object.entries(allocatedProfile)) {
-        if (!sp || sp <= 0) continue;
-        assignedCategories.push(cat);
-
-        const benefitDef = tier.benefits.find((b) => b.category === cat);
-        const assignment = assignments.find((a) => a.category === cat);
-        if (benefitDef) {
-          const raw = sp * benefitDef.rate;
-          const cappedByMonth =
-            benefitDef.capPerMonth !== undefined ? Math.min(raw, benefitDef.capPerMonth) : raw;
-          const capped = Math.min(cappedByMonth, sp);
-          cardMonthlyBenefit += capped;
-
-          if (assignment) {
-            assignment.benefitAmount = capped;
-            assignment.rate = capped > 0 ? benefitDef.rate : 0;
-          }
-        } else if (assignment) {
-          assignment.benefitAmount = 0;
-          assignment.rate = 0;
-        }
-      }
-    } else {
-      // 실적 미달 시 혜택 0원 및 표시 혜택률 0으로 갱신
-      for (const [cat, sp] of Object.entries(allocatedProfile)) {
-        if (!sp || sp <= 0) continue;
-        assignedCategories.push(cat);
-        const assignment = assignments.find((a) => a.category === cat);
-        if (assignment) {
-          assignment.benefitAmount = 0;
-          assignment.rate = 0;
-        }
-      }
+    for (const assignment of mine) {
+      const benefitAmount = evaluation.breakdown.find((b) => b.category === assignment.category)?.benefitAmount ?? 0;
+      assignment.benefitAmount = benefitAmount;
+      assignment.rate = benefitAmount > 0 ? (tier?.benefits.find((b) => b.category === assignment.category)?.rate ?? 0) : 0;
     }
 
-    const netMonthlyBenefit = cardMonthlyBenefit - card.annualFee / 12;
-    totalMonthlyBenefit += cardMonthlyBenefit;
-
+    totalSpend += allocatedSpend;
+    totalAnnualFee += card.annualFee;
+    totalMonthlyBenefit += evaluation.totalMonthlyBenefit;
     cardAllocations.push({
       card,
       allocatedSpend,
-      qualifyingSpend,
-      meetsMinimum,
-      tierIndex,
-      monthlyBenefit: cardMonthlyBenefit,
+      qualifyingSpend: evaluation.qualifyingSpend,
+      meetsMinimum: evaluation.meetsMinimum,
+      tierIndex: evaluation.tierIndex,
+      monthlyBenefit: evaluation.totalMonthlyBenefit,
       annualFee: card.annualFee,
-      netMonthlyBenefit,
-      assignedCategories,
+      netMonthlyBenefit: evaluation.netMonthlyBenefit,
+      assignedCategories: mine.map((a) => a.category),
     });
   }
 
   const netMonthlyBenefit = totalMonthlyBenefit - totalAnnualFee / 12;
-  const benefitIncreaseVsSingle = Math.max(0, netMonthlyBenefit - singleBestNetBenefit);
-
   return {
-    combinationSize,
+    combinationSize: cards.length as PortfolioSize,
     cards,
     categoryAssignments: assignments,
     cardAllocations,
@@ -249,8 +217,44 @@ export function evaluateCombination(
     totalMonthlyBenefit,
     totalAnnualFee,
     netMonthlyBenefit,
-    benefitIncreaseVsSingle,
+    benefitIncreaseVsSingle: Math.max(0, netMonthlyBenefit - singleBestNetBenefit),
   };
+}
+
+/** 배분 개선을 반복할 최대 횟수 */
+const MAX_REFINE_PASSES = 4;
+
+/**
+ * 혜택률만 보고 정한 배분을, 카테고리를 다른 카드로 하나씩 옮겨 보며 더 나은 쪽으로 고칩니다.
+ * 한 카드에 몰려 월 통합 한도를 넘거나, 다른 카드가 실적을 못 채우는 경우를 바로잡습니다.
+ */
+export function refinePortfolio(
+  portfolio: PortfolioRecommendation,
+  singleBestNetBenefit = 0,
+): PortfolioRecommendation {
+  let best = portfolio;
+  for (let pass = 0; pass < MAX_REFINE_PASSES; pass++) {
+    let improved = false;
+    const plan: PlannedAssignment[] = best.categoryAssignments.map((a) => ({
+      category: a.category,
+      spend: a.spend,
+      card: a.assignedCard,
+    }));
+    for (let i = 0; i < plan.length; i++) {
+      for (const card of best.cards) {
+        if (card.id === plan[i].card.id) continue;
+        const moved = plan.map((p, k) => (k === i ? { ...p, card } : p));
+        const candidate = buildPortfolio(best.cards, moved, singleBestNetBenefit);
+        if (candidate && isBetterPortfolio(candidate, best)) {
+          best = candidate;
+          plan[i] = moved[i];
+          improved = true;
+        }
+      }
+    }
+    if (!improved) break;
+  }
+  return best;
 }
 
 /**
@@ -283,16 +287,12 @@ function getCandidatePool(
   }
 
   for (const cat of activeCategories) {
-    const sorted = [...cards].sort((a, b) => {
-      const rateA = getCardBestBenefit(a, cat, maxQualifyingByCard.get(a.id)).rate;
-      const rateB = getCardBestBenefit(b, cat, maxQualifyingByCard.get(b.id)).rate;
-      return rateB - rateA;
-    });
+    // 정렬 비교마다 혜택률을 다시 구하지 않도록 카드별로 한 번만 계산합니다.
+    const rated = cards.map((card) => ({ card, rate: getCardBestBenefit(card, cat, maxQualifyingByCard.get(card.id)).rate }));
+    rated.sort((a, b) => b.rate - a.rate);
 
-    for (const c of sorted.slice(0, 2)) {
-      if (getCardBestBenefit(c, cat, maxQualifyingByCard.get(c.id)).rate > 0) {
-        candidateIds.add(c.id);
-      }
+    for (const { card, rate } of rated.slice(0, 2)) {
+      if (rate > 0) candidateIds.add(card.id);
     }
   }
 
@@ -303,6 +303,20 @@ function getCandidatePool(
   }
 
   return cards.filter((c) => candidateIds.has(c.id));
+}
+
+/** 배분을 다듬어 볼 상위 조합 수 */
+const REFINE_TOP = 5;
+
+/** 더 나은 조합 순으로 REFINE_TOP개만 유지합니다. */
+function keepTop(list: PortfolioRecommendation[], next: PortfolioRecommendation) {
+  const index = list.findIndex((p) => isBetterPortfolio(next, p));
+  if (index === -1) {
+    if (list.length < REFINE_TOP) list.push(next);
+    return;
+  }
+  list.splice(index, 0, next);
+  if (list.length > REFINE_TOP) list.pop();
 }
 
 /**
@@ -338,38 +352,35 @@ export function recommendPortfolios(
     ratesLookup.set(c.id, rateMap);
   }
 
-  let bestPair: PortfolioRecommendation | null = null;
-  let bestTrio: PortfolioRecommendation | null = null;
+  const pairs: PortfolioRecommendation[] = [];
+  const trios: PortfolioRecommendation[] = [];
 
   // 2장 조합 탐색
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
-      const combo = [candidates[i], candidates[j]];
-      const evaluation = evaluateCombination(combo, spending, singleBestNet, ratesLookup);
-      if (!evaluation) continue;
-
-      if (!bestPair || isBetterPortfolio(evaluation, bestPair)) {
-        bestPair = evaluation;
-      }
+      const evaluation = evaluateCombination([candidates[i], candidates[j]], spending, singleBestNet, ratesLookup);
+      if (evaluation) keepTop(pairs, evaluation);
     }
   }
 
   // 3장 조합 탐색 (후보가 3장 이상일 때)
-  if (n >= 3) {
-    for (let i = 0; i < n; i++) {
-      for (let j = i + 1; j < n; j++) {
-        for (let k = j + 1; k < n; k++) {
-          const combo = [candidates[i], candidates[j], candidates[k]];
-          const evaluation = evaluateCombination(combo, spending, singleBestNet, ratesLookup);
-          if (!evaluation) continue;
-
-          if (!bestTrio || isBetterPortfolio(evaluation, bestTrio)) {
-            bestTrio = evaluation;
-          }
-        }
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      for (let k = j + 1; k < n; k++) {
+        const combo = [candidates[i], candidates[j], candidates[k]];
+        const evaluation = evaluateCombination(combo, spending, singleBestNet, ratesLookup);
+        if (evaluation) keepTop(trios, evaluation);
       }
     }
   }
+
+  // 혜택률로 고른 상위 조합만 배분을 다듬어 최종 선택합니다. (모든 조합을 다듬기엔 계산이 많음)
+  const pickRefined = (list: PortfolioRecommendation[]) =>
+    list
+      .map((p) => refinePortfolio(p, singleBestNet))
+      .reduce<PortfolioRecommendation | null>((best, p) => (!best || isBetterPortfolio(p, best) ? p : best), null);
+  const bestPair = pickRefined(pairs);
+  const bestTrio = pickRefined(trios);
 
   return { pair: bestPair, trio: bestTrio };
 }

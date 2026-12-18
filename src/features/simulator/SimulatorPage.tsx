@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { rankCards, bestCardPerCategory } from "@/lib/benefits/recommender";
 import { recommendPortfolios } from "@/lib/benefits/portfolioRecommender";
 import { catalogCards, categories, categoryIds } from "@/lib/catalog/loadCatalog";
@@ -94,9 +94,11 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
     () => bestCardPerCategory(filteredCards, spending, categories.map((c) => c.id)),
     [filteredCards, spending],
   );
+  // 2~3장 조합 탐색은 계산이 많아, 슬라이더를 움직이는 동안에는 직전 결과를 보여 주고 손을 떼면 갱신합니다.
+  const deferredSpending = useDeferredValue(spending);
   const portfolioResult = useMemo(
-    () => recommendPortfolios(filteredCards, spending),
-    [filteredCards, spending],
+    () => recommendPortfolios(filteredCards, deferredSpending),
+    [filteredCards, deferredSpending],
   );
   const rankedForDisplay = useMemo(
     () => (scope === "all" ? ranked.slice(0, ALL_CARDS_DISPLAY_LIMIT) : ranked),
