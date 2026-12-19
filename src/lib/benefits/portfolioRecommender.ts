@@ -156,13 +156,17 @@ export interface PlannedAssignment {
  * 배분 계획대로 카드마다 결제했을 때의 혜택을 계산합니다.
  * 카드별 혜택은 단일 카드 추천과 같은 계산(evaluateCard: 실적 구간, 카테고리 월 한도, 구간별 월 통합 한도)을 씁니다.
  * 조합의 모든 카드가 카테고리를 하나 이상 맡아야 하며, 아니면 null.
+ * (allowIdleCards: 이미 가진 카드의 결제 가이드처럼 쓰지 않는 카드가 있어도 되는 경우)
  */
 export function buildPortfolio(
   cards: Card[],
   plan: PlannedAssignment[],
   singleBestNetBenefit = 0,
+  { allowIdleCards = false }: { allowIdleCards?: boolean } = {},
 ): PortfolioRecommendation | null {
-  if (cards.length < 2 || cards.some((card) => !plan.some((p) => p.card.id === card.id))) return null;
+  if (!allowIdleCards && (cards.length < 2 || cards.some((card) => !plan.some((p) => p.card.id === card.id)))) {
+    return null;
+  }
 
   const assignments: CategoryAssignment[] = plan.map((p) => ({
     category: p.category,
@@ -228,9 +232,16 @@ const MAX_REFINE_PASSES = 4;
  * 혜택률만 보고 정한 배분을, 카테고리를 다른 카드로 하나씩 옮겨 보며 더 나은 쪽으로 고칩니다.
  * 한 카드에 몰려 월 통합 한도를 넘거나, 다른 카드가 실적을 못 채우는 경우를 바로잡습니다.
  */
+export interface RefineOptions {
+  allowIdleCards?: boolean;
+  /** 두 배분 중 a가 더 나은지. 기본은 조합 추천 기준(실적 충족 → 순혜택 → 총혜택 → 연회비) */
+  isBetter?: (a: PortfolioRecommendation, b: PortfolioRecommendation) => boolean;
+}
+
 export function refinePortfolio(
   portfolio: PortfolioRecommendation,
   singleBestNetBenefit = 0,
+  { allowIdleCards = false, isBetter = isBetterPortfolio }: RefineOptions = {},
 ): PortfolioRecommendation {
   let best = portfolio;
   for (let pass = 0; pass < MAX_REFINE_PASSES; pass++) {
@@ -244,8 +255,8 @@ export function refinePortfolio(
       for (const card of best.cards) {
         if (card.id === plan[i].card.id) continue;
         const moved = plan.map((p, k) => (k === i ? { ...p, card } : p));
-        const candidate = buildPortfolio(best.cards, moved, singleBestNetBenefit);
-        if (candidate && isBetterPortfolio(candidate, best)) {
+        const candidate = buildPortfolio(best.cards, moved, singleBestNetBenefit, { allowIdleCards });
+        if (candidate && isBetter(candidate, best)) {
           best = candidate;
           plan[i] = moved[i];
           improved = true;

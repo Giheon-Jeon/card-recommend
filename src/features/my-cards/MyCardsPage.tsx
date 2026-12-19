@@ -10,6 +10,8 @@ import { catalogCards, categories, categoryIds } from "@/lib/catalog/loadCatalog
 import { readStoredSpending } from "@/lib/spending/spendingProfile";
 import { readStoredHistory } from "@/lib/spending/spendingHistory";
 import { buildRenewalChecks, buildSpendingMix } from "@/lib/my-cards/renewalCheck";
+import { buildPaymentGuide, pickGuideSpending } from "@/lib/my-cards/paymentGuide";
+import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
 import { formatWon } from "@/lib/format";
 import { useToast } from "@/contexts/useToast";
 import { CardDetailModal } from "@/components/CardDetailModal";
@@ -20,6 +22,10 @@ import { SignedWon } from "@/features/my-cards/SignedWon";
 import { CardChangeNotice } from "@/features/my-cards/CardChangeNotice";
 import { useCardChanges } from "@/lib/my-cards/cardChanges";
 import { RenewalCheckSection } from "@/features/my-cards/RenewalCheckSection";
+import { PaymentGuideSection } from "@/features/my-cards/PaymentGuideSection";
+
+const categoryLabelById = new Map(categories.map((c) => [c.id, c.label]));
+const categoryLabel = (id: string) => categoryLabelById.get(id) ?? id;
 
 /** 실적·연회비 손익 계산에 쓰는 기본 월 지출액 */
 const DEFAULT_MONTHLY_SPEND = 500000;
@@ -46,6 +52,10 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
   const [cardSpends, setCardSpends] = useState<Record<number, number>>({});
   /** 카테고리 지출 비율: 최근 지출 기록, 없으면 시뮬레이터 지출 */
   const [mix, setMix] = useState(() => buildSpendingMix(readStoredHistory(categoryIds), readStoredSpending(categories)));
+  /** 결제 가이드에 쓸 지출: 시뮬레이터 지출, 없으면 최근 지출 기록 평균 */
+  const [guideSpending, setGuideSpending] = useState(() =>
+    pickGuideSpending(readStoredSpending(categories), readStoredHistory(categoryIds)),
+  );
 
   const entries = useMemo(() => {
     const idSet = new Set(myCards.ids);
@@ -63,6 +73,11 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
       }),
     [entries, cardSpends, globalSpend, myCards.getCardMeta, currentDate, mix],
   );
+  const paymentGuide = useMemo(() => {
+    if (!guideSpending) return null;
+    const cards = [...entries.map(catalogEntryToCard), ...customCards.cards];
+    return buildPaymentGuide(cards, guideSpending.spending);
+  }, [entries, customCards.cards, guideSpending]);
   const renewalChecks = useMemo(
     () => buildRenewalChecks(entries, statusById, mix, new Set(myCards.ids)),
     [entries, statusById, mix, myCards.ids],
@@ -73,6 +88,7 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
   const loadSimulatorSpend = () => {
     const simulatorSpending = readStoredSpending(categories);
     setMix(buildSpendingMix(readStoredHistory(categoryIds), simulatorSpending));
+    setGuideSpending(pickGuideSpending(simulatorSpending, readStoredHistory(categoryIds)));
     const total = Object.values(simulatorSpending).reduce((sum, val) => sum + val, 0);
     if (total > 0) {
       setGlobalSpend(total);
@@ -283,6 +299,8 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
               />
             ))}
           </ul>
+
+          <PaymentGuideSection guide={paymentGuide} source={guideSpending} categoryLabel={categoryLabel} />
 
           <RenewalCheckSection items={renewalChecks} mix={mix} onShowDetail={setSelected} />
 
