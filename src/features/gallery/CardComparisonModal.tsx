@@ -9,6 +9,7 @@ import { useModalBehavior } from "@/hooks/useModalBehavior";
 import type { BreakEvenAnalysis } from "@/lib/benefits/benefitCalculator";
 import { analyzeComparison } from "@/features/gallery/comparisonAnalysis";
 import { SectionRow, SpecRow } from "@/features/gallery/ComparisonTableRows";
+import { MerchantOnlyChip } from "@/components/MerchantOnlyChip";
 
 interface CardComparisonModalProps {
   isOpen: boolean;
@@ -330,9 +331,10 @@ export function CardComparisonModal({
                     <th scope="row" className="py-3.5 pr-4 text-left font-semibold text-ink-muted">
                       <span>{cat.label}</span>
                     </th>
-                    {parsedCards.map(({ card, benefitMap }) => {
+                    {parsedCards.map(({ card, benefitMap, extraBenefits, effectiveRates }) => {
                       const benefit = benefitMap.get(cat.id);
-                      const isBest = Boolean(benefit && benefit.rate > 0 && benefit.rate === bestRate);
+                      const effectiveRate = effectiveRates.get(cat.id) ?? 0;
+                      const isBest = Boolean(benefit && effectiveRate > 0 && Math.abs(effectiveRate - bestRate) < 1e-9);
                       return (
                         <td key={card.sourceId} className="px-4 py-3.5 align-top">
                           {benefit && benefit.rate > 0 ? (
@@ -342,6 +344,7 @@ export function CardComparisonModal({
                                   {formatRate(benefit.rate)}{" "}
                                   {BENEFIT_TYPE_LABELS[benefit.type]}
                                 </span>
+                                {benefit.merchants?.length ? <MerchantOnlyChip merchants={benefit.merchants} /> : null}
                                 {isBest && (
                                   <span className="inline-flex items-center rounded-full bg-emerald-100 dark:bg-emerald-950/80 px-2 py-0.5 text-[10px] font-bold text-gain">
                                     ★ 최고 혜택
@@ -358,6 +361,11 @@ export function CardComparisonModal({
                                   {benefit.description}
                                 </span>
                               )}
+                              {extraBenefits.get(cat.id)?.map((extra) => (
+                                <span key={extra.merchants?.join(",")} className="text-xs text-ink-muted">
+                                  {extra.merchants?.join("·")}에서는 {formatRate(extra.rate)} {BENEFIT_TYPE_LABELS[extra.type]}
+                                </span>
+                              ))}
                             </div>
                           ) : (
                             <span className="text-xs text-slate-300 dark:text-slate-600">-</span>

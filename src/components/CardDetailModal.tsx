@@ -8,6 +8,7 @@ import { analyzeBreakEven, estimateMonthlyBenefitFromCard } from "@/lib/benefits
 import { getExclusionsForCatalogEntry } from "@/lib/catalog/cardExclusionParser";
 import { catalogFetchedAt, formatCatalogDate } from "@/lib/catalog/catalogFreshness";
 import { eligibilityRestriction } from "@/lib/catalog/eligibility";
+import { MerchantOnlyChip } from "@/components/MerchantOnlyChip";
 
 interface CardDetailModalProps {
   entry: CatalogEntry | null;
@@ -300,7 +301,10 @@ export function CardDetailModal({
                     {benefits.map((b, idx) => (
                       <tr key={idx} className="hover:bg-sunken/50">
                         <td className="px-3 py-2 font-medium text-ink">
-                          {getCategoryLabel(categories, b.category)}
+                          <span className="inline-flex flex-wrap items-center gap-1">
+                            {getCategoryLabel(categories, b.category)}
+                            {b.merchants?.length ? <MerchantOnlyChip merchants={b.merchants} /> : null}
+                          </span>
                           {b.description && (
                             <span className="block max-w-[170px] truncate text-[11px] font-normal text-ink-subtle">
                               {b.description}

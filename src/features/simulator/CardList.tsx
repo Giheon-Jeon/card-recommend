@@ -7,6 +7,14 @@ import type { Category, CardType } from "@/types/card";
 import type { CardEvaluation } from "@/types/recommendation";
 import { useGeminiApiKey } from "@/contexts/useGeminiApiKey";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { MerchantOnlyChip } from "@/components/MerchantOnlyChip";
+
+/** 적용된 실적 구간에서 이 카테고리의 브랜드 한정 혜택이 걸린 브랜드들 */
+function limitedMerchants(evaluation: CardEvaluation, category: string): string[] {
+  const tier = evaluation.tierIndex !== null ? evaluation.card.tiers[evaluation.tierIndex] : undefined;
+  const ids = (tier?.benefits ?? []).filter((b) => b.category === category).flatMap((b) => b.merchants ?? []);
+  return [...new Set(ids)];
+}
 
 interface CardListProps {
   evaluations: CardEvaluation[];
@@ -227,7 +235,17 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
                                 .sort((a, b) => b.benefitAmount - a.benefitAmount)
                                 .map((item) => (
                                   <tr key={item.category} className="border-b border-line last:border-b-0">
-                                    <td className="py-1.5 pr-4 text-ink-muted">{getCategoryLabel(categories, item.category)}</td>
+                                    <td className="py-1.5 pr-4 text-ink-muted">
+                                      <span className="inline-flex flex-wrap items-center gap-1">
+                                        {getCategoryLabel(categories, item.category)}
+                                        {item.merchantLimited && (
+                                          <MerchantOnlyChip
+                                            merchants={limitedMerchants(evaluation, item.category)}
+                                            assumed={item.merchantAssumed}
+                                          />
+                                        )}
+                                      </span>
+                                    </td>
                                     <td className="py-1.5 pr-4 text-ink-subtle">{formatWon(item.spend)}</td>
                                     <td className="py-1.5 pr-4 font-medium text-ink">
                                       {formatWon(item.benefitAmount)}

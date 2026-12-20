@@ -8,7 +8,10 @@ import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
 import type { useMyCards } from "@/lib/my-cards/myCards";
 import type { CardType } from "@/types/card";
 import { getInitialSpending, useSpendingProfile } from "@/lib/spending/spendingProfile";
+import { useMerchantSpending } from "@/lib/spending/merchantSpending";
+import type { ParsedSpendingItem } from "@/types/importer";
 import { SpendingSimulator } from "@/features/simulator/SpendingSimulator";
+import { MerchantSpendingPanel } from "@/features/simulator/MerchantSpendingPanel";
 import { CardList } from "@/features/simulator/CardList";
 import { RecommendationResult } from "@/features/simulator/RecommendationResult";
 import { SpendingImporter } from "@/features/simulator/importer/SpendingImporter";
@@ -49,7 +52,22 @@ interface SimulatorPageProps {
 export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: SimulatorPageProps) {
   const { spending, updateCategory, resetSpending, applyImportedItems, applyPreset, setSpending } =
     useSpendingProfile(categories);
+  const {
+    merchantSpending,
+    setMerchantAmount,
+    applyImportedItems: applyImportedMerchants,
+    resetMerchantSpending,
+  } = useMerchantSpending();
   const [sharedNotice, setSharedNotice] = useState(sharedSpending ?? null);
+
+  const handleImport = (items: ParsedSpendingItem[], mode: "merge" | "overwrite") => {
+    applyImportedItems(items, mode);
+    applyImportedMerchants(items, mode);
+  };
+  const handleReset = () => {
+    resetSpending();
+    resetMerchantSpending();
+  };
   const toast = useToast();
 
   const restoreMySpending = () => {
@@ -89,16 +107,20 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
     [scopedCardObjects, cardTypes],
   );
 
-  const ranked = useMemo(() => rankCards(filteredCards, spending), [filteredCards, spending]);
+  const ranked = useMemo(
+    () => rankCards(filteredCards, spending, { merchantSpending }),
+    [filteredCards, spending, merchantSpending],
+  );
   const categoryWinners = useMemo(
-    () => bestCardPerCategory(filteredCards, spending, categories.map((c) => c.id)),
-    [filteredCards, spending],
+    () => bestCardPerCategory(filteredCards, spending, categories.map((c) => c.id), merchantSpending),
+    [filteredCards, spending, merchantSpending],
   );
   // 2~3장 조합 탐색은 계산이 많아, 슬라이더를 움직이는 동안에는 직전 결과를 보여 주고 손을 떼면 갱신합니다.
   const deferredSpending = useDeferredValue(spending);
+  const deferredMerchantSpending = useDeferredValue(merchantSpending);
   const portfolioResult = useMemo(
-    () => recommendPortfolios(filteredCards, deferredSpending),
-    [filteredCards, deferredSpending],
+    () => recommendPortfolios(filteredCards, deferredSpending, { merchantSpending: deferredMerchantSpending }),
+    [filteredCards, deferredSpending, deferredMerchantSpending],
   );
   const rankedForDisplay = useMemo(
     () => (scope === "all" ? ranked.slice(0, ALL_CARDS_DISPLAY_LIMIT) : ranked),
@@ -107,8 +129,8 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
 
   // 카드 교체 비교(#145): 기준 = 내 카드(순혜택 높은 순), 후보 = 현재 추천 순위
   const switchBaseCards = useMemo(
-    () => rankCards(myCardObjects, spending).map((evaluation) => evaluation.card),
-    [myCardObjects, spending],
+    () => rankCards(myCardObjects, spending, { merchantSpending }).map((evaluation) => evaluation.card),
+    [myCardObjects, spending, merchantSpending],
   );
   const switchCandidateCards = useMemo(() => {
     const seen = new Set<string>();
@@ -225,15 +247,23 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
                 categories={categories}
                 spending={spending}
                 onChange={updateCategory}
-                onReset={resetSpending}
+                onReset={handleReset}
                 onApplyPreset={applyPreset}
               />
+              <div className="no-print">
+                <MerchantSpendingPanel
+                  categories={categories}
+                  spending={spending}
+                  merchantSpending={merchantSpending}
+                  onChange={setMerchantAmount}
+                />
+              </div>
               <div className="no-print">
                 <ErrorBoundary
                   fallbackTitle="지출 내역 가져오기 오류"
                   fallbackMessage="지출 내역 가져오기 컴포넌트를 불러오는 중 오류가 발생했습니다. 다시 시도해 주세요."
                 >
-                  <SpendingImporter categories={categories} onImport={applyImportedItems} />
+                  <SpendingImporter categories={categories} onImport={handleImport} />
                 </ErrorBoundary>
               </div>
             </div>
@@ -258,6 +288,7 @@ export function SimulatorPage({ myCards, onGoToGallery, sharedSpending }: Simula
                 baseCards={switchBaseCards}
                 candidateCards={switchCandidateCards}
                 spending={spending}
+                merchantSpending={merchantSpending}
                 categories={categories}
               />
             </div>
