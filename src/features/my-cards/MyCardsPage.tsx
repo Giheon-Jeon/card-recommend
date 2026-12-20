@@ -9,6 +9,7 @@ import { useCustomCards } from "@/lib/my-cards/customCards";
 import { catalogCards, categories, categoryIds } from "@/lib/catalog/loadCatalog";
 import { readStoredSpending } from "@/lib/spending/spendingProfile";
 import { readStoredHistory } from "@/lib/spending/spendingHistory";
+import { readStoredMerchantSpending } from "@/lib/spending/merchantSpending";
 import { buildRenewalChecks, buildSpendingMix } from "@/lib/my-cards/renewalCheck";
 import { buildPaymentGuide, pickGuideSpending } from "@/lib/my-cards/paymentGuide";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
@@ -54,7 +55,7 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
   const [mix, setMix] = useState(() => buildSpendingMix(readStoredHistory(categoryIds), readStoredSpending(categories)));
   /** 결제 가이드에 쓸 지출: 시뮬레이터 지출, 없으면 최근 지출 기록 평균 */
   const [guideSpending, setGuideSpending] = useState(() =>
-    pickGuideSpending(readStoredSpending(categories), readStoredHistory(categoryIds)),
+    pickGuideSpending(readStoredSpending(categories), readStoredHistory(categoryIds), readStoredMerchantSpending()),
   );
 
   const entries = useMemo(() => {
@@ -76,7 +77,7 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
   const paymentGuide = useMemo(() => {
     if (!guideSpending) return null;
     const cards = [...entries.map(catalogEntryToCard), ...customCards.cards];
-    return buildPaymentGuide(cards, guideSpending.spending);
+    return buildPaymentGuide(cards, guideSpending.spending, guideSpending.merchantSpending);
   }, [entries, customCards.cards, guideSpending]);
   const renewalChecks = useMemo(
     () => buildRenewalChecks(entries, statusById, mix, new Set(myCards.ids)),
@@ -88,7 +89,7 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
   const loadSimulatorSpend = () => {
     const simulatorSpending = readStoredSpending(categories);
     setMix(buildSpendingMix(readStoredHistory(categoryIds), simulatorSpending));
-    setGuideSpending(pickGuideSpending(simulatorSpending, readStoredHistory(categoryIds)));
+    setGuideSpending(pickGuideSpending(simulatorSpending, readStoredHistory(categoryIds), readStoredMerchantSpending()));
     const total = Object.values(simulatorSpending).reduce((sum, val) => sum + val, 0);
     if (total > 0) {
       setGlobalSpend(total);

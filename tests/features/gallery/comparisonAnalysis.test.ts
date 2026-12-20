@@ -34,4 +34,15 @@ describe("analyzeComparison", () => {
       }
     }
   });
+
+  it("브랜드 한정 혜택은 대표 혜택과 따로 보여 주고, 최고 혜택은 실효 혜택률로 고른다", () => {
+    const result = analyzeComparison([card(1, 0, "커피 10% 할인, 스타벅스 50% 할인"), card(2, 0, "커피 20% 할인")]);
+    const [mixed, plain] = result.cards;
+    expect(mixed.benefitMap.get("cafe")?.rate).toBe(0.1);
+    expect(mixed.extraBenefits.get("cafe")?.[0]).toMatchObject({ rate: 0.5, merchants: ["스타벅스"] });
+    // 스타벅스 30%(추정) × 50% + 나머지 70% × 10% = 22%
+    expect(mixed.effectiveRates.get("cafe")).toBeCloseTo(0.22);
+    expect(plain.effectiveRates.get("cafe")).toBeCloseTo(0.2);
+    expect(result.bestRateOf("cafe")).toBeCloseTo(0.22);
+  });
 });

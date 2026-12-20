@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { ArrowRight, TriangleAlert } from "lucide-react";
-import type { Card, Category, SpendingProfile } from "@/types/card";
+import type { Card, Category, MerchantSpending, SpendingProfile } from "@/types/card";
 import { formatWon } from "@/lib/format";
 import { getCategoryLabel } from "@/lib/catalog/loadCatalog";
 import { analyzeCardSwitch, type CardSwitchAnalysis } from "@/lib/benefits/cardSwitchAnalyzer";
@@ -11,6 +11,8 @@ interface CardSwitchComparisonProps {
   /** 바꿀 카드 후보 (추천 순위 순서) */
   candidateCards: Card[];
   spending: SpendingProfile;
+  /** 브랜드별 지출 (브랜드 한정 혜택 계산용) */
+  merchantSpending?: MerchantSpending;
   categories: Category[];
 }
 
@@ -34,7 +36,13 @@ const VERDICT_TEXT = {
 /**
  * [Issue #145] 내 주력 카드와 추천 카드를 1:1로 비교해 교체 시 연간 손익과 손익분기를 보여줍니다.
  */
-export function CardSwitchComparison({ baseCards, candidateCards, spending, categories }: CardSwitchComparisonProps) {
+export function CardSwitchComparison({
+  baseCards,
+  candidateCards,
+  spending,
+  merchantSpending,
+  categories,
+}: CardSwitchComparisonProps) {
   const ids = useId();
   // 기본 기준 카드: 지금 지출로 순혜택이 가장 큰 내 카드 (baseCards는 순혜택 내림차순)
   const [baseId, setBaseId] = useState(() => baseCards[0]?.id ?? "");
@@ -51,7 +59,12 @@ export function CardSwitchComparison({ baseCards, candidateCards, spending, cate
 
   const analysis =
     baseCard && candidateCard
-      ? analyzeCardSwitch(baseCard, candidateCard, spending, { signupBonus, firstYearFeeWaived, keepBaseCard })
+      ? analyzeCardSwitch(baseCard, candidateCard, spending, {
+          signupBonus,
+          firstYearFeeWaived,
+          keepBaseCard,
+          merchantSpending,
+        })
       : null;
 
   if (!baseCard || !candidateCard || !analysis) return null;

@@ -1,4 +1,4 @@
-import type { Card, CategoryId, SpendingProfile } from "@/types/card";
+import type { Benefit, Card, CategoryId, MerchantSpending, SpendingProfile } from "@/types/card";
 import type {
   PortfolioSize,
   PortfolioRecommendation,
@@ -6,35 +6,51 @@ import type {
   CategoryAssignment,
   CardPortfolioAllocation,
 } from "@/types/portfolio";
-import { calculateQualifyingSpend, evaluateCard } from "@/lib/benefits/benefitCalculator";
+import { calculateQualifyingSpend, computeCategoryBenefit, evaluateCard } from "@/lib/benefits/benefitCalculator";
 import { rankCards } from "@/lib/benefits/recommender";
 
 /** 포트폴리오 추천 탐색 옵션 */
 export interface RecommendPortfolioOptions {
   /** 조합 탐색 시 고려할 후보군 최대 카드 수 (기본값: 16) */
   candidateLimit?: number;
+  /** 브랜드별 지출. 없으면 브랜드 한정 혜택은 기본 비율로 추정합니다. */
+  merchantSpending?: MerchantSpending;
 }
+
+/** 혜택률을 구할 때 지출을 모르면 쓰는 기준 금액 (브랜드 한정 혜택은 기본 비율로 추정) */
+const RATE_BASIS_SPEND = 100000;
 
 /**
  * 카드가 특정 카테고리에 대해 제공하는 가장 높은 할인/적립률과 해당 한도를 조회합니다.
+ * 브랜드 한정 혜택은 그 브랜드 지출 비중만큼만 반영한 실효 혜택률입니다. (한도는 반영하지 않음)
  * @param maxQualifyingSpend 전달 시 해당 실적으로 도달 가능한 구간(minSpend <= maxQualifyingSpend)만 고려합니다.
+ * @param categorySpend 이 카테고리 지출. 브랜드 지출(merchantSpending)과 함께 브랜드 비중을 정합니다.
  */
 export function getCardBestBenefit(
   card: Card,
   category: CategoryId,
   maxQualifyingSpend?: number,
+  categorySpend?: number,
+  merchantSpending?: MerchantSpending,
 ): { rate: number; capPerMonth?: number } {
   let bestRate = 0;
   let bestCap: number | undefined = undefined;
+  const basis = categorySpend && categorySpend > 0 ? categorySpend : RATE_BASIS_SPEND;
 
   for (const tier of card.tiers) {
     if (maxQualifyingSpend !== undefined && tier.minSpend > maxQualifyingSpend) {
       continue;
     }
-    const benefit = tier.benefits.find((b) => b.category === category);
-    if (benefit && benefit.rate > bestRate) {
-      bestRate = benefit.rate;
-      bestCap = benefit.capPerMonth;
+    const benefits = tier.benefits.filter((b) => b.category === category);
+    if (benefits.length === 0) continue;
+    const rate =
+      benefits.length === 1 && !benefits[0].merchants?.length
+        ? benefits[0].rate
+        : computeCategoryBenefit(benefits, basis, merchantSpending, { applyCaps: false }).amount / basis;
+    if (rate > bestRate) {
+      bestRate = rate;
+      bestCap = benefits.reduce<Benefit | undefined>((top, b) => (!top || b.rate > top.rate ? b : top), undefined)
+        ?.capPerMonth;
     }
   }
 
@@ -49,6 +65,7 @@ export function evaluateCombination(
   spending: SpendingProfile,
   singleBestNetBenefit = 0,
   ratesLookup?: Map<string, Record<string, { rate: number; capPerMonth?: number }>>,
+  merchantSpending?: MerchantSpending,
 ): PortfolioRecommendation | null {
   const activeEntries = Object.entries(spending).filter(([, amount]) => (amount || 0) > 0);
   if (activeEntries.length === 0 || cards.length < 2) {
@@ -75,10 +92,9 @@ export function evaluateCombination(
     const ratedCards = cards
       .map((card) => {
         const maxQualifying = maxQualifyingByCard.get(card.id);
-        const benefit = ratesLookup
-          ? (ratesLookup.get(card.id)?.[category] ??
-            getCardBestBenefit(card, category, maxQualifying))
-          : getCardBestBenefit(card, category, maxQualifying);
+        const benefit =
+          ratesLookup?.get(card.id)?.[category] ??
+          getCardBestBenefit(card, category, maxQualifying, spend, merchantSpending);
         return {
           card,
           ...benefit,
@@ -142,7 +158,7 @@ export function evaluateCombination(
     plan.push({ category: decision.category, spend: decision.spend, card: chosenCard });
   }
 
-  return buildPortfolio(cards, plan, singleBestNetBenefit);
+  return buildPortfolio(cards, plan, singleBestNetBenefit, { merchantSpending });
 }
 
 /** 카테고리 하나를 어느 카드로 결제할지 */
@@ -162,7 +178,7 @@ export function buildPortfolio(
   cards: Card[],
   plan: PlannedAssignment[],
   singleBestNetBenefit = 0,
-  { allowIdleCards = false }: { allowIdleCards?: boolean } = {},
+  { allowIdleCards = false, merchantSpending }: { allowIdleCards?: boolean; merchantSpending?: MerchantSpending } = {},
 ): PortfolioRecommendation | null {
   if (!allowIdleCards && (cards.length < 2 || cards.some((card) => !plan.some((p) => p.card.id === card.id)))) {
     return null;
@@ -186,13 +202,15 @@ export function buildPortfolio(
     const allocatedProfile: SpendingProfile = Object.fromEntries(mine.map((a) => [a.category, a.spend]));
     const allocatedSpend = mine.reduce((sum, a) => sum + a.spend, 0);
     // 조합마다 배분이 달라 캐시에 다시 맞을 일이 거의 없으므로, 캐시 키를 만드는 비용을 아낍니다.
-    const evaluation = evaluateCard(card, allocatedProfile, false);
-    const tier = evaluation.tierIndex !== null ? card.tiers[evaluation.tierIndex] : undefined;
+    const evaluation = evaluateCard(card, allocatedProfile, false, merchantSpending);
 
     for (const assignment of mine) {
       const benefitAmount = evaluation.breakdown.find((b) => b.category === assignment.category)?.benefitAmount ?? 0;
       assignment.benefitAmount = benefitAmount;
-      assignment.rate = benefitAmount > 0 ? (tier?.benefits.find((b) => b.category === assignment.category)?.rate ?? 0) : 0;
+      assignment.rate =
+        benefitAmount > 0
+          ? getCardBestBenefit(card, assignment.category, evaluation.qualifyingSpend, assignment.spend, merchantSpending).rate
+          : 0;
     }
 
     totalSpend += allocatedSpend;
@@ -236,12 +254,13 @@ export interface RefineOptions {
   allowIdleCards?: boolean;
   /** 두 배분 중 a가 더 나은지. 기본은 조합 추천 기준(실적 충족 → 순혜택 → 총혜택 → 연회비) */
   isBetter?: (a: PortfolioRecommendation, b: PortfolioRecommendation) => boolean;
+  merchantSpending?: MerchantSpending;
 }
 
 export function refinePortfolio(
   portfolio: PortfolioRecommendation,
   singleBestNetBenefit = 0,
-  { allowIdleCards = false, isBetter = isBetterPortfolio }: RefineOptions = {},
+  { allowIdleCards = false, isBetter = isBetterPortfolio, merchantSpending }: RefineOptions = {},
 ): PortfolioRecommendation {
   let best = portfolio;
   for (let pass = 0; pass < MAX_REFINE_PASSES; pass++) {
@@ -255,7 +274,7 @@ export function refinePortfolio(
       for (const card of best.cards) {
         if (card.id === plan[i].card.id) continue;
         const moved = plan.map((p, k) => (k === i ? { ...p, card } : p));
-        const candidate = buildPortfolio(best.cards, moved, singleBestNetBenefit, { allowIdleCards });
+        const candidate = buildPortfolio(best.cards, moved, singleBestNetBenefit, { allowIdleCards, merchantSpending });
         if (candidate && isBetter(candidate, best)) {
           best = candidate;
           plan[i] = moved[i];
@@ -276,13 +295,14 @@ function getCandidatePool(
   spending: SpendingProfile,
   limit = 16,
   precomputedRanked?: ReturnType<typeof rankCards>,
+  merchantSpending?: MerchantSpending,
 ): Card[] {
   if (cards.length <= limit) return cards;
 
   const candidateIds = new Set<string>();
 
   // 1. 단일 카드 랭킹 상위 카드 선별
-  const ranked = precomputedRanked ?? rankCards(cards, spending);
+  const ranked = precomputedRanked ?? rankCards(cards, spending, { merchantSpending });
   for (const r of ranked.slice(0, 6)) {
     candidateIds.add(r.card.id);
   }
@@ -299,7 +319,10 @@ function getCandidatePool(
 
   for (const cat of activeCategories) {
     // 정렬 비교마다 혜택률을 다시 구하지 않도록 카드별로 한 번만 계산합니다.
-    const rated = cards.map((card) => ({ card, rate: getCardBestBenefit(card, cat, maxQualifyingByCard.get(card.id)).rate }));
+    const rated = cards.map((card) => ({
+      card,
+      rate: getCardBestBenefit(card, cat, maxQualifyingByCard.get(card.id), spending[cat], merchantSpending).rate,
+    }));
     rated.sort((a, b) => b.rate - a.rate);
 
     for (const { card, rate } of rated.slice(0, 2)) {
@@ -345,11 +368,12 @@ export function recommendPortfolios(
   }
 
   // 단일 최적 카드 기준 순혜택 도출
-  const ranked = rankCards(cards, spending);
+  const merchantSpending = options?.merchantSpending;
+  const ranked = rankCards(cards, spending, { merchantSpending });
   const bestSingle = ranked.find((r) => r.meetsMinimum) ?? ranked[0];
   const singleBestNet = bestSingle ? bestSingle.netMonthlyBenefit : 0;
 
-  const candidates = getCandidatePool(cards, spending, options?.candidateLimit ?? 16, ranked);
+  const candidates = getCandidatePool(cards, spending, options?.candidateLimit ?? 16, ranked, merchantSpending);
   const n = candidates.length;
 
   // 후보군 카드별 카테고리 혜택을 사전 계산하여 반복 연산 비용 최소화 (도달 가능 구간 기준)
@@ -357,8 +381,8 @@ export function recommendPortfolios(
   for (const c of candidates) {
     const maxQualifying = calculateQualifyingSpend(c, spending);
     const rateMap: Record<string, { rate: number; capPerMonth?: number }> = {};
-    for (const [cat] of activeEntries) {
-      rateMap[cat] = getCardBestBenefit(c, cat, maxQualifying);
+    for (const [cat, spend] of activeEntries) {
+      rateMap[cat] = getCardBestBenefit(c, cat, maxQualifying, spend, merchantSpending);
     }
     ratesLookup.set(c.id, rateMap);
   }
@@ -369,7 +393,7 @@ export function recommendPortfolios(
   // 2장 조합 탐색
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
-      const evaluation = evaluateCombination([candidates[i], candidates[j]], spending, singleBestNet, ratesLookup);
+      const evaluation = evaluateCombination([candidates[i], candidates[j]], spending, singleBestNet, ratesLookup, merchantSpending);
       if (evaluation) keepTop(pairs, evaluation);
     }
   }
@@ -379,7 +403,7 @@ export function recommendPortfolios(
     for (let j = i + 1; j < n; j++) {
       for (let k = j + 1; k < n; k++) {
         const combo = [candidates[i], candidates[j], candidates[k]];
-        const evaluation = evaluateCombination(combo, spending, singleBestNet, ratesLookup);
+        const evaluation = evaluateCombination(combo, spending, singleBestNet, ratesLookup, merchantSpending);
         if (evaluation) keepTop(trios, evaluation);
       }
     }
@@ -388,7 +412,7 @@ export function recommendPortfolios(
   // 혜택률로 고른 상위 조합만 배분을 다듬어 최종 선택합니다. (모든 조합을 다듬기엔 계산이 많음)
   const pickRefined = (list: PortfolioRecommendation[]) =>
     list
-      .map((p) => refinePortfolio(p, singleBestNet))
+      .map((p) => refinePortfolio(p, singleBestNet, { merchantSpending }))
       .reduce<PortfolioRecommendation | null>((best, p) => (!best || isBetterPortfolio(p, best) ? p : best), null);
   const bestPair = pickRefined(pairs);
   const bestTrio = pickRefined(trios);

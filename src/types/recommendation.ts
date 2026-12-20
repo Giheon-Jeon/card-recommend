@@ -5,6 +5,10 @@ export interface CategoryBreakdown {
   spend: number;
   benefitAmount: number;
   capped: boolean;
+  /** 특정 브랜드에서만 주는 혜택이 들어 있음 (예: 스타벅스 한정) */
+  merchantLimited?: boolean;
+  /** 그 브랜드 지출을 입력하지 않아, 카테고리 지출의 일정 비율로 추정함 */
+  merchantAssumed?: boolean;
 }
 
 export interface CardEvaluation {

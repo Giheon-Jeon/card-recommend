@@ -23,6 +23,8 @@ export interface Benefit {
   usesPerMonth?: number;
   /** 카탈로그 혜택 요약에서 구체적 혜택을 찾지 못해 부여된 기본(fallback) 혜택 여부 */
   isFallback?: boolean;
+  /** 특정 브랜드에서만 주는 혜택이면 그 브랜드 ID들 (예: ["스타벅스"]). 없으면 카테고리 전체에 적용 */
+  merchants?: string[];
   description?: string;
 }
 
@@ -54,3 +56,9 @@ export interface Card {
 
 /** 카테고리별 월 지출액 입력값 */
 export type SpendingProfile = Record<CategoryId, number>;
+
+/**
+ * 브랜드별 월 지출액 (브랜드 ID → 원). 카테고리 지출의 일부이며, 입력한 브랜드만 들어 있습니다.
+ * 입력하지 않은 브랜드는 카테고리 지출의 일정 비율을 쓴다고 가정합니다.
+ */
+export type MerchantSpending = Record<string, number>;
