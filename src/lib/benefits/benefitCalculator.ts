@@ -1,5 +1,6 @@
-import type { Card, SpendingProfile } from "@/types/card";
+import type { Benefit, Card, CategoryId, MerchantSpending, SpendingProfile } from "@/types/card";
 import type { CardEvaluation, CategoryBreakdown } from "@/types/recommendation";
+import { brandsOfCategory } from "@/lib/catalog/merchantBrands";
 
 /**
  * 개별 지출 금액을 정규화합니다.
@@ -58,6 +59,112 @@ export function findApplicableTierIndex(card: Card, qualifyingSpend: number): nu
 }
 
 /**
+ * 브랜드 지출을 입력하지 않았을 때, 브랜드 한정 혜택이 카테고리 지출의 이만큼에 적용된다고 가정합니다.
+ * (예: 카페 10만 원 중 스타벅스 3만 원)
+ */
+export const DEFAULT_MERCHANT_SHARE = 0.3;
+
+/**
+ * 브랜드 한정 혜택이 적용되는 지출. 입력한 브랜드 지출은 그대로, 입력하지 않은 브랜드는 카테고리 지출의
+ * DEFAULT_MERCHANT_SHARE로 봅니다. 다만 다른 브랜드에 입력한 금액을 뺀 나머지를 넘지 않습니다.
+ */
+export function merchantEligibleSpend(
+  benefit: Benefit,
+  categorySpend: number,
+  merchantSpending?: MerchantSpending,
+): { spend: number; assumed: boolean } {
+  const merchants = benefit.merchants ?? [];
+  let known = 0;
+  let assumed = false;
+  for (const id of merchants) {
+    const amount = merchantSpending?.[id];
+    if (amount === undefined) assumed = true;
+    else known += normalizeSpendAmount(amount);
+  }
+  let spend = known;
+  if (assumed) {
+    const enteredInCategory = brandsOfCategory(benefit.category).reduce(
+      (sum, brand) => sum + normalizeSpendAmount(merchantSpending?.[brand.id]),
+      0,
+    );
+    spend += Math.min(categorySpend * DEFAULT_MERCHANT_SHARE, Math.max(0, categorySpend - enteredInCategory));
+  }
+  return { spend: Math.min(spend, categorySpend), assumed };
+}
+
+export interface CategoryBenefitResult {
+  amount: number;
+  capped: boolean;
+  /** 브랜드 한정 혜택이 금액에 들어갔는지 */
+  merchantLimited: boolean;
+  /** 그 브랜드 지출을 입력하지 않아 추정 비율로 계산했는지 */
+  merchantAssumed: boolean;
+}
+
+/**
+ * 한 카테고리에 걸린 혜택들(카테고리 전체·브랜드 한정)을 지출에 적용합니다.
+ * 혜택률이 높은 것부터 자기 대상 지출에 적용하고, 이미 다른 혜택을 받은 지출에는 다시 적용하지 않습니다.
+ * (예: 카페 10만 원, "스타벅스 50%"와 "커피 10%" → 스타벅스 3만 원에 50%, 나머지 7만 원에 10%)
+ */
+export function computeCategoryBenefit(
+  benefits: Benefit[],
+  categorySpend: number,
+  merchantSpending?: MerchantSpending,
+  { applyCaps = true }: { applyCaps?: boolean } = {},
+): CategoryBenefitResult {
+  const result: CategoryBenefitResult = { amount: 0, capped: false, merchantLimited: false, merchantAssumed: false };
+  const sorted = benefits.length > 1 ? [...benefits].sort((a, b) => b.rate - a.rate) : benefits;
+  let used = 0;
+  for (const benefit of sorted) {
+    const remaining = categorySpend - used;
+    if (remaining <= 0) break;
+    let eligible = remaining;
+    let assumed = false;
+    if (benefit.merchants?.length) {
+      const merchant = merchantEligibleSpend(benefit, categorySpend, merchantSpending);
+      eligible = Math.min(merchant.spend, remaining);
+      assumed = merchant.assumed;
+    }
+    const safeRate = Number.isFinite(benefit.rate) && benefit.rate > 0 ? benefit.rate : 0;
+    const rawAmount = eligible * safeRate;
+    const cappedByMonth =
+      applyCaps && benefit.capPerMonth !== undefined ? Math.min(rawAmount, benefit.capPerMonth) : rawAmount;
+    // 불변식 보장: 혜택 금액은 대상 지출액을 초과할 수 없음
+    const amount = Math.min(cappedByMonth, eligible);
+    if ((applyCaps && benefit.capPerMonth !== undefined && rawAmount > benefit.capPerMonth) || cappedByMonth > eligible) {
+      result.capped = true;
+    }
+    if (benefit.merchants?.length && amount > 0) {
+      result.merchantLimited = true;
+      result.merchantAssumed ||= assumed;
+    }
+    result.amount += amount;
+    used += eligible;
+  }
+  return result;
+}
+
+/** 혜택 목록을 카테고리별로 묶습니다. (처음 나온 순서 유지) */
+export function groupBenefitsByCategory(benefits: Benefit[]): Map<CategoryId, Benefit[]> {
+  const groups = new Map<CategoryId, Benefit[]>();
+  for (const benefit of benefits) {
+    const group = groups.get(benefit.category);
+    if (group) group.push(benefit);
+    else groups.set(benefit.category, [benefit]);
+  }
+  return groups;
+}
+
+/** 브랜드 지출을 캐시 키 문자열로 바꿉니다. */
+function serializeMerchantSpending(merchantSpending?: MerchantSpending): string {
+  if (!merchantSpending) return "";
+  return Object.keys(merchantSpending)
+    .sort()
+    .map((id) => `${id}:${normalizeSpendAmount(merchantSpending[id])}`)
+    .join(";");
+}
+
+/**
  * 지출 프로필 객체를 캐시 키 문자열로 정규화합니다.
  */
 export function serializeSpendingProfile(spending: SpendingProfile): string {
@@ -84,7 +191,7 @@ export function serializeCardCacheKey(card: Card): string {
   const tiersPart = (card.tiers ?? [])
     .map((tier) => {
       const benefitsPart = (tier.benefits ?? [])
-        .map((b) => `${b.category}:${b.rate}:${b.capPerMonth ?? ""}`)
+        .map((b) => `${b.category}:${b.rate}:${b.capPerMonth ?? ""}:${b.merchants?.join(",") ?? ""}`)
         .join(",");
       return `${tier.minSpend}/${tier.monthlyCap ?? ""}[${benefitsPart}]`;
     })
@@ -115,14 +222,20 @@ export function getBenefitCacheStats(): { size: number; hits: number; misses: nu
   };
 }
 
-/** 카드 한 장에 대해 주어진 지출 프로필 기준 혜택을 계산합니다 (LRU 캐시 적용). */
+/**
+ * 카드 한 장에 대해 주어진 지출 프로필 기준 혜택을 계산합니다 (LRU 캐시 적용).
+ * merchantSpending: 브랜드별 지출. 없으면 브랜드 한정 혜택은 카테고리 지출의 DEFAULT_MERCHANT_SHARE에 적용됩니다.
+ */
 export function evaluateCard(
   card: Card,
   spending: SpendingProfile,
   useCache = true,
+  merchantSpending?: MerchantSpending,
 ): CardEvaluation {
   // 캐시를 쓰지 않을 때는 키를 만들지 않습니다. (카드·지출 직렬화 비용이 계산보다 큼)
-  const cacheKey = useCache ? `${serializeCardCacheKey(card)}__${serializeSpendingProfile(spending)}` : "";
+  const cacheKey = useCache
+    ? `${serializeCardCacheKey(card)}__${serializeSpendingProfile(spending)}__${serializeMerchantSpending(merchantSpending)}`
+    : "";
 
   if (useCache && benefitEvaluationCache.has(cacheKey)) {
     cacheHits++;
@@ -143,25 +256,18 @@ export function evaluateCard(
 
   if (tierIndex !== null && card.tiers[tierIndex]) {
     const tier = card.tiers[tierIndex];
-    for (const benefit of tier.benefits) {
-      const spend = normalizeSpendAmount(normalizedSpending[benefit.category]);
-      const safeRate = Number.isFinite(benefit.rate) && benefit.rate > 0 ? benefit.rate : 0;
-      const rawAmount = spend * safeRate;
-      const cappedByMonth =
-        benefit.capPerMonth !== undefined ? Math.min(rawAmount, benefit.capPerMonth) : rawAmount;
-      // 불변식 보장: 혜택 금액은 해당 카테고리 지출액을 초과할 수 없음 (benefitAmount <= spend)
-      const cappedAmount = Math.min(cappedByMonth, spend);
-
+    for (const [category, benefits] of groupBenefitsByCategory(tier.benefits)) {
+      const spend = normalizeSpendAmount(normalizedSpending[category]);
+      const result = computeCategoryBenefit(benefits, spend, merchantSpending);
       breakdown.push({
-        category: benefit.category,
+        category,
         spend,
-        benefitAmount: cappedAmount,
-        capped:
-          (benefit.capPerMonth !== undefined && rawAmount > benefit.capPerMonth) ||
-          cappedByMonth > spend,
+        benefitAmount: result.amount,
+        capped: result.capped,
+        ...(result.merchantLimited && { merchantLimited: true }),
+        ...(result.merchantAssumed && { merchantAssumed: true }),
       });
-
-      totalMonthlyBenefit += cappedAmount;
+      totalMonthlyBenefit += result.amount;
     }
 
     // 구간별 월 통합 한도: 혜택 합계가 한도를 넘으면 카테고리별 혜택을 같은 비율로 줄입니다.
@@ -298,15 +404,12 @@ export function estimateMonthlyBenefitFromCard(card: Card, benchmarkMonthlySpend
   if (!tier || !tier.benefits || tier.benefits.length === 0) return 0;
 
   const defaultSpend = benchmarkMonthlySpend ?? (card.cardType === "check" ? 300000 : 500000);
-  const categoryCount = Math.max(1, tier.benefits.length);
-  const spendPerBenefit = Math.max(0, defaultSpend / categoryCount);
+  const groups = groupBenefitsByCategory(tier.benefits);
+  const spendPerCategory = Math.max(0, defaultSpend / Math.max(1, groups.size));
 
   let totalBenefit = 0;
-  for (const b of tier.benefits) {
-    const rawBenefit = spendPerBenefit * b.rate;
-    const cappedByMonth = b.capPerMonth !== undefined ? Math.min(rawBenefit, b.capPerMonth) : rawBenefit;
-    const cappedBenefit = Math.min(cappedByMonth, spendPerBenefit);
-    totalBenefit += cappedBenefit;
+  for (const benefits of groups.values()) {
+    totalBenefit += computeCategoryBenefit(benefits, spendPerCategory).amount;
   }
 
   return Math.round(totalBenefit);

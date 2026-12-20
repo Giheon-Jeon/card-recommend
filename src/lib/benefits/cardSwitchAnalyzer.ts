@@ -1,4 +1,4 @@
-import type { Card, CategoryId, SpendingProfile } from "@/types/card";
+import type { Card, CategoryId, MerchantSpending, SpendingProfile } from "@/types/card";
 import type { CardEvaluation } from "@/types/recommendation";
 import { evaluateCard } from "@/lib/benefits/benefitCalculator";
 
@@ -13,6 +13,8 @@ export interface CardSwitchOptions {
   firstYearFeeWaived?: boolean;
   /** true면 기준 카드를 해지하지 않고 함께 보유 (기준 카드 연회비 절감 없음) */
   keepBaseCard?: boolean;
+  /** 브랜드별 지출. 없으면 브랜드 한정 혜택은 기본 비율로 추정합니다. */
+  merchantSpending?: MerchantSpending;
 }
 
 export interface CategoryBenefitDelta {
@@ -79,8 +81,8 @@ export function analyzeCardSwitch(
   spending: SpendingProfile,
   options: CardSwitchOptions = {},
 ): CardSwitchAnalysis {
-  const base = evaluateCard(baseCard, spending);
-  const candidate = evaluateCard(candidateCard, spending);
+  const base = evaluateCard(baseCard, spending, true, options.merchantSpending);
+  const candidate = evaluateCard(candidateCard, spending, true, options.merchantSpending);
 
   const signupBonus = safeAmount(options.signupBonus);
   const candidateFee = safeAmount(candidateCard.annualFee);

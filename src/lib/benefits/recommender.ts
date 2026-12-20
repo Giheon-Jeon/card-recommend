@@ -1,4 +1,4 @@
-import type { Card, CategoryId, SpendingProfile } from "@/types/card";
+import type { Card, CategoryId, MerchantSpending, SpendingProfile } from "@/types/card";
 import type { CardEvaluation, CategoryWinner } from "@/types/recommendation";
 import { isFallbackBenefitCard } from "@/lib/catalog/cardConverter";
 import { evaluateCard, clearBenefitCache, getBenefitCacheStats } from "@/lib/benefits/benefitCalculator";
@@ -8,6 +8,8 @@ export { clearBenefitCache, getBenefitCacheStats };
 export interface RankCardsOptions {
   /** 혜택 요약에서 구체적 혜택을 찾지 못해 기본(0.7%) 혜택만 부여된 카드를 순위 계산에서 제외할지 여부 */
   excludeFallbackCards?: boolean;
+  /** 브랜드별 지출. 없으면 브랜드 한정 혜택은 기본 비율로 추정합니다. */
+  merchantSpending?: MerchantSpending;
 }
 
 /**
@@ -29,7 +31,7 @@ export function rankCards(
     : cards;
 
   return targetCards
-    .map((card) => evaluateCard(card, spending))
+    .map((card) => evaluateCard(card, spending, true, options?.merchantSpending))
     .sort((a, b) => {
       const aFallback = isFallbackBenefitCard(a.card);
       const bFallback = isFallbackBenefitCard(b.card);
@@ -59,9 +61,10 @@ export function bestCardPerCategory(
   cards: Card[],
   spending: SpendingProfile,
   categories: CategoryId[],
+  merchantSpending?: MerchantSpending,
 ): CategoryWinner[] {
   const evaluations = cards
-    .map((card) => evaluateCard(card, spending))
+    .map((card) => evaluateCard(card, spending, true, merchantSpending))
     .filter((evaluation) => evaluation.meetsMinimum);
 
   return categories.map((category) => {

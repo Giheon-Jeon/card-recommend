@@ -1,6 +1,7 @@
 import type { Card, Benefit, BenefitType, CategoryId, PerformanceTier } from "@/types/card";
 import type { CatalogEntry } from "@/types/catalog";
 import { KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/catalog/categoryKeywords";
+import { clauseMerchants } from "@/lib/catalog/merchantBrands";
 
 /**
  * 카드가 카탈로그 혜택 요약에서 구체적 혜택을 찾지 못해 기본(0.7%) 혜택만 부여된 카드인지 확인합니다.
@@ -116,9 +117,14 @@ function clauseBenefitType(clause: string, parsedType: BenefitType = "discount")
   return parsedType;
 }
 
-/** 같은 카테고리에 혜택이 여러 개면 가장 높은 비율만 남깁니다. */
+const merchantKey = (benefit: Benefit) => benefit.merchants?.join(",") ?? "";
+
+/**
+ * 같은 카테고리·같은 적용 범위(전체 또는 같은 브랜드)의 혜택이 여러 개면 가장 높은 비율만 남깁니다.
+ * "커피 10%"와 "스타벅스 50%"처럼 범위가 다르면 둘 다 남겨, 계산할 때 브랜드 지출과 나머지에 나눠 적용합니다.
+ */
 function mergeBenefit(benefits: Benefit[], next: Benefit) {
-  const existing = benefits.find((b) => b.category === next.category);
+  const existing = benefits.find((b) => b.category === next.category && merchantKey(b) === merchantKey(next));
   if (!existing) {
     benefits.push(next);
   } else if (next.rate > existing.rate) {
@@ -129,15 +135,22 @@ function mergeBenefit(benefits: Benefit[], next: Benefit) {
   }
 }
 
+/** 문구 끝에 "| 카드 이름"이 붙은 경우 카드 이름을 뗍니다. (카드 이름의 "엘지유플러스" 등을 혜택으로 읽지 않도록) */
+function stripCardNameTail(clause: string): string {
+  return clause.replace(/\s*\|.*$/, "");
+}
+
 function parseSummaryBenefits(entry: CatalogEntry): Benefit[] {
   const benefits: Benefit[] = [];
-  for (const clause of splitBenefitClauses(entry.benefitSummary ?? "")) {
+  for (const rawClause of splitBenefitClauses(entry.benefitSummary ?? "")) {
+    const clause = stripCardNameTail(rawClause);
     if (isOverseasOnlyClause(clause)) continue;
     for (const category of matchClauseCategories(clause)) {
       const { rate: rawRate, type, fixedPerUse, usesPerMonth } = parseClauseRate(clause, category);
       // 모든 환산 비율의 상한을 1(100%) 이하로 제한
       const rate = Math.min(rawRate, 1);
       if (rate <= 0) continue;
+      const merchants = clauseMerchants(clause, category);
       mergeBenefit(benefits, {
         category,
         type: clauseBenefitType(clause, type),
@@ -147,6 +160,7 @@ function parseSummaryBenefits(entry: CatalogEntry): Benefit[] {
         description: clause.trim(),
         ...(fixedPerUse !== undefined && { fixedPerUse }),
         ...(usesPerMonth !== undefined && { usesPerMonth }),
+        ...(merchants && { merchants }),
       });
     }
   }
