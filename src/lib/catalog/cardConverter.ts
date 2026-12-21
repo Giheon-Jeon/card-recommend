@@ -1,6 +1,7 @@
 import type { Card, Benefit, BenefitType, CategoryId, PerformanceTier } from "@/types/card";
 import type { CatalogEntry } from "@/types/catalog";
-import { KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/catalog/categoryKeywords";
+import { BENEFIT_TEXT_KEYWORDS, KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/catalog/categoryKeywords";
+import { averageKoreanAmount, parseKoreanAmount } from "@/lib/catalog/koreanAmount";
 import { clauseMerchants } from "@/lib/catalog/merchantBrands";
 
 /**
@@ -22,9 +23,12 @@ export function isFallbackBenefitCard(card: Card): boolean {
  * 해외에서만 쓰는 혜택("해외이용 5% 캐시백", "일본 3대 편의점 50% 캐시백")은 국내 지출 기준 계산에서 뺍니다.
  * "국내/해외 택1"이나 "주유/통신/해외"처럼 국내 혜택과 함께 적힌 문구는 그대로 둡니다.
  */
-const OVERSEAS_ONLY = /해외|일본|중국|미국|베트남|태국|대만|홍콩|유럽|국외|괌|사이판|싱가포르|필리핀/;
+const OVERSEAS_WORDS = "해외|일본|중국|미국|베트남|태국|대만|홍콩|유럽|국외|괌|사이판|싱가포르|필리핀|돈키호테";
+const OVERSEAS_ONLY = new RegExp(OVERSEAS_WORDS);
+/** "주유/통신/해외"처럼 해외가 국내 업종과 나란히 적힌 경우. "일본 돈키호테/편의점"은 일본 안의 가맹점이라 해당하지 않습니다. */
+const OVERSEAS_IN_LIST = /\/\s*(?:해외|국외)|(?:해외|국외)\s*\//;
 export function isOverseasOnlyClause(clause: string): boolean {
-  return OVERSEAS_ONLY.test(clause) && !/국내|\//.test(clause);
+  return OVERSEAS_ONLY.test(clause) && !clause.includes("국내") && !OVERSEAS_IN_LIST.test(clause);
 }
 
 /** 카드사 한도를 모를 때 카테고리별로 가정하는 월 혜택 한도(원) */
@@ -43,18 +47,54 @@ function buildTiers(entry: CatalogEntry, benefits: Benefit[]): PerformanceTier[]
   }));
 }
 
-/** 혜택 요약을 혜택 단위로 나눕니다. 혜택 유형 키워드 뒤의 쉼표·플러스에서만 나눠 "마트,편의점" 같은 나열은 지킵니다. */
+/** 혜택 하나를 끝맺는 말 ("5% 할인", "환율 우대", "라운지 무료", "(KB Pay)") */
+const CLAUSE_END = /(?:할인|적립|캐시백|캐쉬백|포인트|마일|원|%|L|우대|면제|서비스|제공|혜택|무료|기부|\))$/;
+/** 금액·비율·횟수가 들어 있으면 그 자체로 혜택 하나입니다 ("연간 최대 15만원 할인 기프트", "쿠폰 3가지 택 1") */
+const CLAUSE_WITH_AMOUNT = /\d+(?:\.\d+)?\s*(?:%|원|천|만|점|P|회|가지|마일)|택\s*\d/;
+/** 쉼표·플러스. "1,500원"처럼 숫자 안의 쉼표는 빼고, 앞뒤 공백까지 묶어 원래 글자 그대로 다시 붙입니다. */
+const CLAUSE_SEPARATOR = /(\s*(?:\+|,(?!\d{3}))\s*)/;
+
+/**
+ * 혜택 요약을 혜택 단위로 나눕니다. 혜택을 끝맺는 말이나 금액이 있는 조각 뒤에서만 나눠
+ * "마트,편의점 5%" 같은 나열은 한 혜택으로 지킵니다.
+ */
 function splitBenefitClauses(summary: string): string[] {
-  return summary.split(/(?<=(?:할인|적립|캐시백|포인트|마일|원|%|L))\s*[,+]\s*/);
+  const pieces = summary.split(CLAUSE_SEPARATOR);
+  const clauses: string[] = [];
+  let current = "";
+  for (let i = 0; i < pieces.length; i += 2) {
+    const piece = pieces[i];
+    current += piece;
+    const isLast = i + 1 >= pieces.length;
+    if (isLast || CLAUSE_END.test(piece.trim()) || CLAUSE_WITH_AMOUNT.test(piece)) {
+      clauses.push(current);
+      current = "";
+    } else {
+      current += pieces[i + 1];
+    }
+  }
+  return clauses;
 }
 
-/** 문구가 가리키는 카테고리. 없으면 "모든/전국/국내외 가맹점"이나 마일리지 혜택만 기타(etc)로 봅니다. */
+/** 지출에 붙는 혜택이 아닌 문구 ("환율 100% 우대", "소득공제 30%", "대출금리 0.1% 할인") */
+const NON_SPENDING_CLAUSE = /환율|수수료|공제|연말정산|금리/;
+
+/** 카테고리를 가리키는 말이 없어도 어디서나 쓰는 혜택으로 보는 문구 ("모든 가맹점", "국내 이용금액 1%", "한도 없이 0.5%") */
+const ANYWHERE_CLAUSE = /가맹점|국내외|모든|마일|기본|그\s*외|국내\s*이용|[이사]용\s*금액|어디서나|한도\s*없이|실적\s*관계\s*없이/;
+/**
+ * 어디서나 쓰는 혜택처럼 보여도 고른 업종이나 특정 결제 수단에서만 주는 혜택
+ * ("이용금액 1위 업종 8%", "선택 영역 5%", "Apple Pay 이용 금액 10%", "카카오페이 가맹점 5%").
+ * "Npay 포인트 적립"처럼 페이가 적립 수단일 뿐이면 어디서나 쓰는 혜택입니다.
+ */
+const NOT_ANYWHERE_CLAUSE = /1위|TOP|업종|영역|선택|택\s*\d|(?:pay|페이|페이북)\s*(?:결제|가맹점|이용)|간편\s*결제|플러스\s*가맹점/i;
+
+/** 문구가 가리키는 카테고리. 없으면 어디서나 쓰는 혜택("모든 가맹점", "국내 이용금액")이나 마일리지 혜택만 기타(etc)로 봅니다. */
 function matchClauseCategories(clause: string): CategoryId[] {
-  const matched = Object.entries(KEYWORD_MAP)
-    .filter(([, keywords]) => keywords.some((keyword) => matchesCategoryKeyword(clause, keyword)))
-    .map(([catId]) => catId as CategoryId);
+  const matched = Object.keys(KEYWORD_MAP).filter((catId) =>
+    [...KEYWORD_MAP[catId], ...(BENEFIT_TEXT_KEYWORDS[catId] ?? [])].some((keyword) => matchesCategoryKeyword(clause, keyword)),
+  );
   if (matched.length > 0) return matched;
-  return /가맹점|전국|국내외|모든|마일/.test(clause) ? ["etc"] : [];
+  return ANYWHERE_CLAUSE.test(clause) && !NOT_ANYWHERE_CLAUSE.test(clause) ? ["etc"] : [];
 }
 
 interface ParsedRate {
@@ -79,6 +119,19 @@ function fixedAmountRate(avgWon: number, category: CategoryId): ParsedRate {
   return { rate: avgWon / baseAmount, fixedPerUse: avgWon, usesPerMonth };
 }
 
+/** 금액 하나: "1만 5천", "1.5만", "5천", "1500" (쉼표는 미리 지웁니다) */
+const WON_NUMBER = String.raw`\d+(?:\.\d+)?\s*(?:만(?:\s*\d+\s*천)?|천)?`;
+/** 정액 혜택 금액. 뒤에 이상·미만·당·누적·이용이 오면 실적 기준이나 "X원당" 단위라 혜택 금액이 아닙니다. */
+const WON_PATTERN = new RegExp(
+  String.raw`(?<![\d.])(${WON_NUMBER})(?:\s*~\s*(${WON_NUMBER}))?\s*원(?!\s*(?:이상|미만|당|누적|이용))`,
+);
+const PER_AMOUNT_PATTERN = new RegExp(
+  String.raw`(?<![\d.])(${WON_NUMBER})\s*원\s*당\s*(${WON_NUMBER})(?:\s*~\s*(${WON_NUMBER}))?\s*(?:원|포인트|P|점|(?:하나)?머니|(?=\s*(?:적립|할인|캐시백)))`,
+  "i",
+);
+/** 마일리지 기준 금액: "1,500원당 1마일", "1천원당 2마일", "1마일/1,500원" */
+const MILE_BASE_PATTERN = new RegExp(String.raw`(?<![\d.])(${WON_NUMBER})\s*원\s*당|마일\S*\s*/\s*(${WON_NUMBER})\s*원`);
+
 /** 문구에서 할인·적립률을 읽습니다. 퍼센트 → 마일리지 → "X원당 Y원" → 리터당/정액 순서로 봅니다. */
 function parseClauseRate(clause: string, category: CategoryId): ParsedRate {
   const normalized = clause.replace(/,/g, "");
@@ -89,27 +142,32 @@ function parseClauseRate(clause: string, category: CategoryId): ParsedRate {
 
   // 마일리지 적립 (예: 1,500원당 1마일 -> (1 * 15) / 1500 = 1% 적립)
   if (clause.includes("마일")) {
-    const won = normalized.match(/(\d+)\s*원당/);
+    const base = normalized.match(MILE_BASE_PATTERN);
     const mile = clause.match(/(\d+(?:\.\d+)?)\s*마일/);
-    const wonVal = won ? parseFloat(won[1]) : 0;
+    const wonVal = base ? (parseKoreanAmount(base[1] ?? base[2]) ?? 0) : 0;
     return wonVal > 0 && mile ? { rate: (parseFloat(mile[1]) * 15) / wonVal, type: "point" } : { rate: 0 };
   }
 
-  // X원당 Y원/포인트 할인·적립 (예: 1,500원당 200원 할인 -> 13.33%)
-  const perAmount = normalized.match(/(\d+)\s*원당\s*(\d+(?:\.\d+)?)\s*(?:원|포인트|P|점)/i);
+  // X원당 Y원/포인트 할인·적립 (예: 1,500원당 200원 할인 -> 13.33%, 2만원당 200하나머니 -> 1%)
+  const perAmount = normalized.match(PER_AMOUNT_PATTERN);
   if (perAmount) {
-    const baseUnitWon = parseFloat(perAmount[1]);
-    return { rate: baseUnitWon > 0 ? parseFloat(perAmount[2]) / baseUnitWon : 0 };
+    const baseUnitWon = parseKoreanAmount(perAmount[1]) ?? 0;
+    const reward = averageKoreanAmount(perAmount[2], perAmount[3]) ?? 0;
+    return { rate: baseUnitWon > 0 ? reward / baseUnitWon : 0 };
   }
 
-  // 리터당 할인 혹은 정액 할인 (예: 200~600원, 5000원)
-  const won = normalized.match(/(\d+)\s*(?:~\s*(\d+))?\s*원/);
-  if (!won) return { rate: 0 };
-  const minWon = parseInt(won[1], 10);
-  const avgWon = (minWon + (won[2] ? parseInt(won[2], 10) : minWon)) / 2;
+  // 리터당 할인 혹은 정액 할인 (예: 200~600원, 5000원, 1만 5천원, 2~4천원)
+  const won = normalized.match(WON_PATTERN);
+  const avgWon = won ? averageKoreanAmount(won[1], won[2]) : null;
+  if (!avgWon) return { rate: 0 };
   if (/\/L|L당|리터당/.test(clause)) return { rate: avgWon / 1500 }; // 1,500원/L 기준 (예: 60원 -> 4%)
   return fixedAmountRate(avgWon, category);
 }
+
+/** 해마다 받거나 한 번만 받는 금액("연간 최대 70만원", "매년 1~2만원", "3만원 웰컴 캐시백")은 월 혜택으로 보지 않습니다. */
+const NOT_MONTHLY_AMOUNT = /연간|매년|연\s*(?:최대|\d)|웰컴|신규|최초|첫\s*(?:결제|이용|구매)/;
+/** 멤버십 요금 할인 ("온라인쇼핑몰 멤버십 50% 할인"). "멤버십 최대 5% 포인트 적립"은 쇼핑 적립이라 해당하지 않습니다. */
+const MEMBERSHIP_FEE_DISCOUNT = /멤버십[^%]*%\s*(?:청구\s*)?할인/;
 
 function clauseBenefitType(clause: string, parsedType: BenefitType = "discount"): BenefitType {
   if (clause.includes("적립") || clause.includes("포인트")) return "point";
@@ -144,12 +202,18 @@ function parseSummaryBenefits(entry: CatalogEntry): Benefit[] {
   const benefits: Benefit[] = [];
   for (const rawClause of splitBenefitClauses(entry.benefitSummary ?? "")) {
     const clause = stripCardNameTail(rawClause);
-    if (isOverseasOnlyClause(clause)) continue;
+    if (isOverseasOnlyClause(clause) || NON_SPENDING_CLAUSE.test(clause)) continue;
     for (const category of matchClauseCategories(clause)) {
       const { rate: rawRate, type, fixedPerUse, usesPerMonth } = parseClauseRate(clause, category);
       // 모든 환산 비율의 상한을 1(100%) 이하로 제한
       const rate = Math.min(rawRate, 1);
       if (rate <= 0) continue;
+      // 정액 혜택은 어느 지출에 붙는지 알 때만 씁니다. 카테고리 없는 금액("정액캐시백 최대 5만원")이나
+      // 해마다·한 번만 받는 혜택("연간 최대 70만원", "카드이용금액 연 최대 5%")은 월 혜택 비율로 바꾸면 크게 부풀려집니다.
+      if (fixedPerUse !== undefined && category === "etc") continue;
+      if (NOT_MONTHLY_AMOUNT.test(clause) && (fixedPerUse !== undefined || category === "etc")) continue;
+      // "온라인쇼핑몰 멤버십 50% 할인"은 멤버십 요금 할인이라 쇼핑 지출에 붙지 않습니다.
+      if (category === "onlineShopping" && MEMBERSHIP_FEE_DISCOUNT.test(clause)) continue;
       const merchants = clauseMerchants(clause, category);
       mergeBenefit(benefits, {
         category,

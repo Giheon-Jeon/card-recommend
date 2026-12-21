@@ -1,5 +1,5 @@
 import type { CategoryId } from "@/types/card";
-import { KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/catalog/categoryKeywords";
+import { BENEFIT_TEXT_KEYWORDS, KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/catalog/categoryKeywords";
 
 /**
  * 특정 브랜드(가맹점)에서만 주는 혜택을 알아보기 위한 브랜드 목록.
@@ -17,11 +17,12 @@ export const MERCHANT_BRANDS: MerchantBrand[] = [
   { id: "스타벅스", category: "cafe", keywords: ["스타벅스", "스벅"] },
   { id: "투썸플레이스", category: "cafe", keywords: ["투썸"] },
   { id: "커피빈", category: "cafe", keywords: ["커피빈"] },
-  { id: "이디야", category: "cafe", keywords: ["이디야"] },
+  { id: "이디야", category: "cafe", keywords: ["이디야", "EDIYA"] },
   { id: "메가커피", category: "cafe", keywords: ["메가커피", "메가MGC"] },
   { id: "빽다방", category: "cafe", keywords: ["빽다방"] },
   { id: "폴바셋", category: "cafe", keywords: ["폴바셋"] },
   { id: "할리스", category: "cafe", keywords: ["할리스"] },
+  { id: "뚜레쥬르", category: "cafe", keywords: ["뚜레쥬르"] },
   { id: "GS25", category: "convenience", keywords: ["GS25"] },
   { id: "CU", category: "convenience", keywords: ["CU"] },
   { id: "세븐일레븐", category: "convenience", keywords: ["세븐일레븐"] },
@@ -45,6 +46,8 @@ export const MERCHANT_BRANDS: MerchantBrand[] = [
   { id: "배달의민족", category: "dining", keywords: ["배달의민족", "배민"] },
   { id: "요기요", category: "dining", keywords: ["요기요"] },
   { id: "쿠팡이츠", category: "dining", keywords: ["쿠팡이츠"] },
+  { id: "KFC", category: "dining", keywords: ["KFC"] },
+  { id: "아웃백", category: "dining", keywords: ["아웃백"] },
   { id: "넷플릭스", category: "culture", keywords: ["넷플릭스"] },
   { id: "유튜브", category: "culture", keywords: ["유튜브"] },
   { id: "디즈니플러스", category: "culture", keywords: ["디즈니"] },
@@ -129,7 +132,9 @@ export function clauseMerchants(clause: string, category: CategoryId): string[] 
     for (const keyword of brand.keywords) rest = rest.replace(brandPattern(keyword, descriptor), " ");
   }
   const brandKeywords = new Set(brands.flatMap((brand) => brand.keywords));
-  const generic = (KEYWORD_MAP[category] ?? []).filter((keyword) => !brandKeywords.has(keyword));
+  const generic = [...(KEYWORD_MAP[category] ?? []), ...(BENEFIT_TEXT_KEYWORDS[category] ?? [])].filter(
+    (keyword) => !brandKeywords.has(keyword),
+  );
   if (generic.some((keyword) => matchesCategoryKeyword(rest, keyword))) return undefined;
   if (EXTRA_GENERIC[category]?.test(rest)) return undefined;
 
