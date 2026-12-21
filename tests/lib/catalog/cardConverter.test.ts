@@ -255,3 +255,113 @@ describe("catalogEntryToCard", () => {
     }
   });
 });
+
+describe("혜택 문구 해석 범위", () => {
+  const convert = (benefitSummary: string) =>
+    catalogEntryToCard({
+      sourceId: 900,
+      sourceUrl: "http://example.com/900",
+      name: "테스트카드",
+      issuer: "테스트카드사",
+      category: "신용",
+      annualFee: 0,
+      benefitSummary,
+    });
+  const benefitsOf = (summary: string) => {
+    const card = convert(summary);
+    return card.hasFallbackBenefitOnly ? [] : card.tiers[0].benefits;
+  };
+  const rateOf = (summary: string, category: string) =>
+    benefitsOf(summary).find((b) => b.category === category && !b.merchants)?.rate;
+
+  it("브랜드 이름 없이 업종 일반어로 적은 혜택을 카테고리로 읽는다", () => {
+    expect(rateOf("온라인쇼핑 5% 할인", "onlineShopping")).toBeCloseTo(0.05);
+    expect(rateOf("소셜커머스 10% 할인", "onlineShopping")).toBeCloseTo(0.1);
+    expect(rateOf("영화예매 10% 할인", "culture")).toBeCloseTo(0.1);
+    expect(rateOf("OTT/스트리밍 15% 할인", "culture")).toBeCloseTo(0.15);
+    expect(rateOf("음식점/배달앱 10% 할인", "dining")).toBeCloseTo(0.1);
+    expect(rateOf("이동통신 5% 할인", "mobile")).toBeCloseTo(0.05);
+    expect(rateOf("교통 7% 할인", "transport")).toBeCloseTo(0.07);
+    expect(rateOf("대형할인점 최대 20% 적립", "mart")).toBeCloseTo(0.2);
+  });
+
+  it("'만'·'천'으로 적은 정액 금액을 읽는다", () => {
+    const mobile = benefitsOf("통신요금 최대 1만 5천원 할인").find((b) => b.category === "mobile");
+    expect(mobile?.fixedPerUse).toBe(15000);
+    expect(mobile?.rate).toBeCloseTo(0.3);
+
+    // 범위의 앞 숫자는 뒤 숫자의 단위를 따릅니다 (2~4천원 → 평균 3천원)
+    const starbucks = benefitsOf("스타벅스 2~4천원 할인").find((b) => b.category === "cafe");
+    expect(starbucks?.fixedPerUse).toBe(3000);
+    expect(starbucks?.merchants).toEqual(["스타벅스"]);
+
+    expect(benefitsOf("편의점 1천원 캐시백").find((b) => b.category === "convenience")?.fixedPerUse).toBe(1000);
+  });
+
+  it("실적 기준이나 'X원당' 금액은 혜택 금액으로 읽지 않는다", () => {
+    expect(benefitsOf("(30만원 이상) 편의점 2천원 캐시백").find((b) => b.category === "convenience")?.fixedPerUse).toBe(2000);
+    expect(benefitsOf("영화 1만원 이상 5,000원 할인").find((b) => b.category === "culture")?.fixedPerUse).toBe(5000);
+    expect(rateOf("온라인쇼핑 합산 10만원당 5천 적립", "onlineShopping")).toBeCloseTo(0.05);
+    expect(rateOf("전가맹점 2만원당 100하나머니 적립", "etc")).toBeCloseTo(0.005);
+  });
+
+  it("마일리지 기준 금액을 여러 표기로 읽는다", () => {
+    expect(rateOf("1천원당 최대 2 마일리지 적립", "etc")).toBeCloseTo(0.03);
+    expect(rateOf("스카이패스 1마일/1,500원 적립", "etc")).toBeCloseTo(0.01);
+    expect(rateOf("기본 리워드 1,500원 당 1마일 적립(스카이패스형)", "etc")).toBeCloseTo(0.01);
+  });
+
+  it("카테고리 없이 어디서나 쓰는 혜택은 기타로 읽되, 특정 결제 수단·고른 업종 혜택은 빼고 적립 수단 이름은 허용한다", () => {
+    expect(rateOf("국내 이용금액 0.7% 적립", "etc")).toBeCloseTo(0.007);
+    expect(rateOf("그 외 가맹점 1% 적립", "etc")).toBeCloseTo(0.01);
+    expect(rateOf("국내외 가맹점 0.5% Npay 포인트 적립", "etc")).toBeCloseTo(0.005);
+    expect(convert("Apple Pay 이용 금액 10% 캐시백").hasFallbackBenefitOnly).toBe(true);
+    expect(convert("카카오페이 가맹점 15% 할인").hasFallbackBenefitOnly).toBe(true);
+    expect(convert("이용금액 1위 최대 8% 캐시백").hasFallbackBenefitOnly).toBe(true);
+    expect(convert("전국 동물병원 30% 할인").hasFallbackBenefitOnly).toBe(true);
+  });
+
+  it("해마다·한 번만 받는 혜택과 카테고리 없는 정액 혜택은 월 혜택으로 보지 않는다", () => {
+    expect(convert("연간 이용금액에 따라 최대 70만원 캐시백").hasFallbackBenefitOnly).toBe(true);
+    expect(convert("카드이용금액 연 최대 5% 캐시백").hasFallbackBenefitOnly).toBe(true);
+    expect(convert("마트/병원/주유 3만원 웰컴 캐시백").hasFallbackBenefitOnly).toBe(true);
+    expect(convert("정액캐시백 모든 가맹점 5,000원 지급").hasFallbackBenefitOnly).toBe(true);
+  });
+
+  it("환율 우대·소득공제처럼 지출에 붙지 않는 혜택의 비율을 다른 혜택에 쓰지 않는다", () => {
+    const benefits = benefitsOf("환율 30% 우대, 국제브랜드 수수료 면제 서비스, 편의점, 배달앱 5% 캐시백");
+    expect(benefits.find((b) => b.category === "convenience")?.rate).toBeCloseTo(0.05);
+    expect(benefits.find((b) => b.category === "dining")?.rate).toBeCloseTo(0.05);
+    expect(convert("대중교통 이용 가능, 소득공제 30% 혜택").hasFallbackBenefitOnly).toBe(true);
+  });
+
+  it("괄호나 '캐쉬백'으로 끝나는 혜택도 따로 나눠 비율이 섞이지 않는다", () => {
+    const pet = benefitsOf("버스/지하철/택시 10% 할인(캐시백), 커피전문점 20% 할인(캐시백)");
+    expect(pet.find((b) => b.category === "transport")?.rate).toBeCloseTo(0.1);
+    expect(pet.find((b) => b.category === "cafe")?.rate).toBeCloseTo(0.2);
+
+    const nexon = benefitsOf("넥슨캐시 온라인충전 15% 캐쉬백, 대중교통,택시 5% 캐쉬백");
+    expect(nexon.find((b) => b.category === "transport")?.rate).toBeCloseTo(0.05);
+  });
+
+  it("일본 가맹점 혜택은 '/'로 나열해도 해외 혜택으로 뺀다", () => {
+    expect(convert("일본 돈키호테/편의점 50% 할인").hasFallbackBenefitOnly).toBe(true);
+    expect(rateOf("주유/통신/해외 5% 할인", "gas")).toBeCloseTo(0.05);
+  });
+
+  it("멤버십 요금 할인은 쇼핑 지출 혜택으로 보지 않는다", () => {
+    expect(convert("온라인쇼핑몰 멤버십 50% 할인").hasFallbackBenefitOnly).toBe(true);
+    // 멤버십 회원에게 주는 쇼핑 적립은 쇼핑 혜택입니다.
+    expect(benefitsOf("네이버플러스 멤버십 최대 5% 네이버페이 포인트 적립").some((b) => b.category === "onlineShopping")).toBe(true);
+  });
+
+  it("다른 낱말 속의 키워드로 카테고리를 잘못 고르지 않는다", () => {
+    expect(convert("하이마트 1~2만원 할인").hasFallbackBenefitOnly).toBe(true);
+    expect(benefitsOf("컬리멤버스 구독료 1,900원 할인").some((b) => b.category === "transport")).toBe(false);
+  });
+
+  it("새로 알아본 브랜드는 브랜드 한정 혜택으로 남긴다", () => {
+    expect(benefitsOf("EDIYA 30% 할인").find((b) => b.category === "cafe")?.merchants).toEqual(["이디야"]);
+    expect(benefitsOf("KFC 10% 할인").find((b) => b.category === "dining")?.merchants).toEqual(["KFC"]);
+  });
+});

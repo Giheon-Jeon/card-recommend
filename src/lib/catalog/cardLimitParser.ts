@@ -11,6 +11,7 @@
  */
 import { KEYWORD_MAP, matchesCategoryKeyword } from "./categoryKeywords.ts";
 import { describeSpendTiers } from "./performanceText.ts";
+import { AMOUNT, parseKoreanAmount } from "./koreanAmount.ts";
 
 export interface CardApiBenefit {
   title?: string | null;
@@ -58,22 +59,11 @@ export function htmlToText(html: string | null | undefined): string {
     .trim();
 }
 
-/** 금액 표기: "1만 5천", "1.5만", "5천", "1,500", "30" (뒤의 원·점은 따로 처리) */
-const AMOUNT = String.raw`(?:\d+(?:\.\d+)?\s*만(?:\s*\d+\s*천)?|\d+\s*천|\d{1,3}(?:,\d{3})+|\d+)`;
+export { parseKoreanAmount };
+
 const UNIT = String.raw`\s*(?:원|점|포인트|P)?`;
 /** 금액 뒤에 이상·미만·%가 오면 한도가 아니라 실적 기준이나 비율입니다. */
 const NOT_CAP = String.raw`(?!${UNIT}\s*(?:이상|미만|~|%))`;
-
-/** "1만 5천원", "5천원", "1,500원", "1.5만원" 같은 한국어 금액을 숫자로 바꿉니다. */
-export function parseKoreanAmount(text: string): number | null {
-  const t = text.replace(/\s+/g, "").replace(/(원|점|포인트|P)$/, "");
-  const man = /^(\d+(?:\.\d+)?)만(?:(\d+)천)?$/.exec(t);
-  if (man) return Math.round(parseFloat(man[1]) * 10000 + (man[2] ? Number(man[2]) * 1000 : 0));
-  const cheon = /^(\d+)천$/.exec(t);
-  if (cheon) return Number(cheon[1]) * 1000;
-  if (/^\d{1,3}(,\d{3})+$|^\d+$/.test(t)) return Number(t.replace(/,/g, ""));
-  return null;
-}
 
 /** 이 금액보다 큰 "혜택별 월 한도"는 이용 금액 한도 등을 잘못 읽은 것으로 봅니다. */
 const MAX_CATEGORY_CAP = 100_000;
