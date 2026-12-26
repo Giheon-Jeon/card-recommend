@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { deflateRawSync } from "node:zlib";
 import {
   columnNameToIndex,
   extractColName,
@@ -14,6 +15,135 @@ import {
 } from "@/lib/importer/excelSpendingParser";
 import { MAX_EXCEL_FILE_SIZE, validateExcelFile } from "@/lib/importer/statementFileValidation";
 import type { CustomMerchantRule } from "@/lib/importer/merchantRules";
+
+/** 테스트용 최소 PKZIP(.xlsx 컨테이너) 바이트를 수동으로 조립합니다. */
+function u16(n: number): Uint8Array {
+  const b = new Uint8Array(2);
+  new DataView(b.buffer).setUint16(0, n, true);
+  return b;
+}
+function u32(n: number): Uint8Array {
+  const b = new Uint8Array(4);
+  new DataView(b.buffer).setUint32(0, n, true);
+  return b;
+}
+function concatBytes(chunks: Uint8Array[]): Uint8Array {
+  const total = chunks.reduce((sum, c) => sum + c.length, 0);
+  const result = new Uint8Array(total);
+  let off = 0;
+  for (const c of chunks) {
+    result.set(c, off);
+    off += c.length;
+  }
+  return result;
+}
+
+interface ZipEntryInput {
+  name: string;
+  content: string;
+  method?: 0 | 8;
+}
+
+function buildZipLocalEntries(entries: ZipEntryInput[]): { local: Uint8Array; central: Uint8Array; offsets: number[] } {
+  const encoder = new TextEncoder();
+  const localParts: Uint8Array[] = [];
+  const centralParts: Uint8Array[] = [];
+  const offsets: number[] = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const method = entry.method ?? 0;
+    const rawData = encoder.encode(entry.content);
+    const data = method === 8 ? new Uint8Array(deflateRawSync(Buffer.from(rawData))) : rawData;
+    const nameBytes = encoder.encode(entry.name);
+
+    const localHeader = concatBytes([
+      u32(0x04034b50),
+      u16(20),
+      u16(0),
+      u16(method),
+      u16(0),
+      u16(0),
+      u32(0),
+      u32(data.length),
+      u32(rawData.length),
+      u16(nameBytes.length),
+      u16(0),
+    ]);
+    const localEntry = concatBytes([localHeader, nameBytes, data]);
+    offsets.push(offset);
+    localParts.push(localEntry);
+
+    const centralHeader = concatBytes([
+      u32(0x02014b50),
+      u16(20),
+      u16(20),
+      u16(0),
+      u16(method),
+      u16(0),
+      u16(0),
+      u32(0),
+      u32(data.length),
+      u32(rawData.length),
+      u16(nameBytes.length),
+      u16(0),
+      u16(0),
+      u16(0),
+      u16(0),
+      u32(0),
+      u32(offset),
+    ]);
+    centralParts.push(concatBytes([centralHeader, nameBytes]));
+
+    offset += localEntry.length;
+  }
+
+  return { local: concatBytes(localParts), central: concatBytes(centralParts), offsets };
+}
+
+/** 정상 PKZIP(EOCD 포함) 바이너리를 생성합니다. */
+function buildZip(entries: ZipEntryInput[]): ArrayBuffer {
+  const { local, central } = buildZipLocalEntries(entries);
+  const eocd = concatBytes([
+    u32(0x06054b50),
+    u16(0),
+    u16(0),
+    u16(entries.length),
+    u16(entries.length),
+    u32(central.length),
+    u32(local.length),
+    u16(0),
+  ]);
+  const full = concatBytes([local, central, eocd]);
+  return full.buffer.slice(full.byteOffset, full.byteOffset + full.byteLength) as ArrayBuffer;
+}
+
+/** EOCD/중앙 디렉터리가 없는 손상된(단순 로컬 헤더만 존재하는) PKZIP 스트림을 생성합니다. */
+function buildTruncatedZip(entries: ZipEntryInput[]): ArrayBuffer {
+  const { local } = buildZipLocalEntries(entries);
+  return local.buffer.slice(local.byteOffset, local.byteOffset + local.byteLength) as ArrayBuffer;
+}
+
+const SAMPLE_SHARED_STRINGS_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <si><t>가맹점명</t></si>
+  <si><t>이용금액</t></si>
+  <si><t>스타벅스 역삼점</t></si>
+</sst>`;
+
+const SAMPLE_SHEET_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+  <sheetData>
+    <row r="1">
+      <c r="A1" t="s"><v>0</v></c>
+      <c r="B1" t="s"><v>1</v></c>
+    </row>
+    <row r="2">
+      <c r="A2" t="s"><v>2</v></c>
+      <c r="B2"><v>5500</v></c>
+    </row>
+  </sheetData>
+</worksheet>`;
 
 describe("excelSpendingParser", () => {
   describe("validateExcelFile", () => {
@@ -386,6 +516,168 @@ describe("excelSpendingParser", () => {
       expect(items).toHaveLength(2);
       expect(items[0]).toEqual({ merchant: "배달의민족", amount: 24000, category: "dining" });
       expect(items[1]).toEqual({ merchant: "스타벅스", amount: -5000, category: "cafe" });
+    });
+  });
+
+  describe("실제 PKZIP(.xlsx) 컨테이너 파싱", () => {
+    it("비압축(method 0) sheet1.xml + sharedStrings.xml 구조의 진짜 .xlsx 바이너리를 끝까지 파싱해야 한다", async () => {
+      const buffer = buildZip([
+        { name: "xl/sharedStrings.xml", content: SAMPLE_SHARED_STRINGS_XML, method: 0 },
+        { name: "xl/worksheets/sheet1.xml", content: SAMPLE_SHEET_XML, method: 0 },
+      ]);
+
+      const rows = await parseExcelBufferToRows(buffer);
+      expect(rows).toEqual([
+        ["가맹점명", "이용금액"],
+        ["스타벅스 역삼점", "5500"],
+      ]);
+
+      const items = processExcelRows(rows);
+      expect(items).toEqual([{ merchant: "스타벅스 역삼점", amount: 5500, category: "cafe" }]);
+
+      const file = new File([buffer], "statement.xlsx", {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const parsed = await parseExcelFile(file);
+      expect(parsed).toEqual(items);
+    });
+
+    it("deflate(method 8) 압축 엔트리를 포함한 .xlsx도 압축 해제 후 정상 파싱해야 한다", async () => {
+      const buffer = buildZip([
+        { name: "xl/sharedStrings.xml", content: SAMPLE_SHARED_STRINGS_XML, method: 8 },
+        { name: "xl/worksheets/sheet1.xml", content: SAMPLE_SHEET_XML, method: 8 },
+      ]);
+
+      const rows = await parseExcelBufferToRows(buffer);
+      expect(rows[0]).toEqual(["가맹점명", "이용금액"]);
+      expect(rows[1]).toEqual(["스타벅스 역삼점", "5500"]);
+    });
+
+    it("sheet1.xml이 없고 다른 번호의 워크시트만 있는 경우 해당 시트로 폴백해야 한다", async () => {
+      const buffer = buildZip([
+        { name: "xl/worksheets/sheet2.xml", content: SAMPLE_SHEET_XML, method: 0 },
+      ]);
+
+      const rows = await parseExcelBufferToRows(buffer);
+      // sharedStrings가 없으므로 공유 문자열 셀은 빈 문자열로 처리되고, 모든 셀이 빈 문자열인 헤더 행은 제외된다
+      expect(rows).toEqual([["", "5500"]]);
+    });
+
+    it("중앙 디렉터리/EOCD가 없는 손상된 PKZIP 스트림도 로컬 헤더만으로 끝까지 순회해야 한다", async () => {
+      const buffer = buildTruncatedZip([
+        { name: "xl/worksheets/sheet1.xml", content: SAMPLE_SHEET_XML, method: 0 },
+      ]);
+
+      const rows = await parseExcelBufferToRows(buffer);
+      expect(rows).toEqual([["", "5500"]]);
+    });
+  });
+
+  describe("parseSheetXml / parseXmlSpreadsheet2003 손상·빈 셀 경계 케이스", () => {
+    it("열 참조(r 속성)가 없는 셀은 등장 순서로 열 인덱스를 추정해야 한다", () => {
+      const xml = `<worksheet><sheetData><row><c t="inlineStr"><is><t>가맹점명</t></is></c><c t="inlineStr"><is><t>이용금액</t></is></c></row></sheetData></worksheet>`;
+      // inlineStr 타입은 <is><t> 래퍼를 쓰지만 파서는 셀 본문에서 바로 <t>를 찾으므로 함께 매칭된다
+      const rows = parseSheetXml(xml, []);
+      expect(rows[0]).toEqual(["가맹점명", "이용금액"]);
+    });
+
+    it("공유 문자열 인덱스가 범위를 벗어나면 빈 문자열로 처리해야 한다", () => {
+      const xml = `<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>99</v></c></row></sheetData></worksheet>`;
+      const rows = parseSheetXml(xml, ["가맹점명"]);
+      expect(rows).toEqual([]); // 빈 셀만 있는 행은 결과에서 제외됨
+    });
+
+    it("<v> 태그가 없는 손상된 일반 셀은 빈 문자열로 처리하되 다른 값이 있는 행은 유지해야 한다", () => {
+      const xml = `<worksheet><sheetData><row r="1"><c r="A1"></c><c r="B1"><v>12000</v></c></row></sheetData></worksheet>`;
+      const rows = parseSheetXml(xml, []);
+      expect(rows).toEqual([["", "12000"]]);
+    });
+
+    it("ss:Index 속성이 없는 Cell은 순차적으로 열이 채워져야 한다", () => {
+      const xml = `<Workbook><Worksheet><Table>
+        <Row><Cell><Data>가맹점명</Data></Cell><Cell><Data>이용금액</Data></Cell></Row>
+        <Row><Cell><Data>이마트</Data></Cell><Cell><Data>9000</Data></Cell></Row>
+      </Table></Worksheet></Workbook>`;
+      const rows = parseXmlSpreadsheet2003(xml);
+      expect(rows).toEqual([
+        ["가맹점명", "이용금액"],
+        ["이마트", "9000"],
+      ]);
+    });
+
+    it("<Data> 태그가 없는 빈 Cell은 빈 문자열로 처리해야 한다", () => {
+      const xml = `<Workbook><Worksheet><Table>
+        <Row><Cell ss:Index="1"><Data>가맹점명</Data></Cell><Cell ss:Index="2"></Cell><Cell ss:Index="3"><Data>이용금액</Data></Cell></Row>
+      </Table></Worksheet></Workbook>`;
+      const rows = parseXmlSpreadsheet2003(xml);
+      expect(rows).toEqual([["가맹점명", "", "이용금액"]]);
+    });
+  });
+
+  describe("decodeXmlEntities 숫자/16진 엔티티", () => {
+    it("10진수(&#NN;) 및 16진수(&#xHH;) 엔티티를 디코딩해야 한다", () => {
+      expect(decodeXmlEntities("GS25&#44;점")).toBe("GS25,점");
+      expect(decodeXmlEntities("CU&#x20;편의점")).toBe("CU 편의점");
+    });
+  });
+
+  describe("extractColName 경계 케이스", () => {
+    it("선두에 알파벳이 없는 좌표 문자열은 빈 문자열을 반환해야 한다", () => {
+      expect(extractColName("123")).toBe("");
+    });
+  });
+
+  describe("processExcelRows 손상/빈 셀 및 숫자 포맷 경계 케이스", () => {
+    it("상태/업종 컬럼이 없는 헤더에서도 가맹점·금액만으로 정상 처리해야 한다", () => {
+      const rows = [
+        ["가맹점명", "이용금액"],
+        ["이마트", "30,000"],
+      ];
+      const items = processExcelRows(rows);
+      expect(items).toEqual([{ merchant: "이마트", amount: 30000, category: "mart" }]);
+    });
+
+    it("빈 행(길이 0)과 가맹점명이 빈 행은 건너뛰어야 한다", () => {
+      const rows = [
+        ["가맹점명", "이용금액"],
+        [],
+        ["", "10000"],
+        ["쿠팡", "20000"],
+      ];
+      const items = processExcelRows(rows);
+      expect(items).toEqual([{ merchant: "쿠팡", amount: 20000, category: "onlineShopping" }]);
+    });
+
+    it("합계/소계 등 요약 행은 가맹점명 패턴으로 제외해야 한다", () => {
+      const rows = [
+        ["가맹점명", "이용금액"],
+        ["이마트", "10000"],
+        ["합계", "10000"],
+        ["소계금액", "10000"],
+      ];
+      const items = processExcelRows(rows);
+      expect(items).toHaveLength(1);
+      expect(items[0].merchant).toBe("이마트");
+    });
+
+    it("금액이 0원으로 파싱되는 행(숫자 변환 불가 포함)은 결과에서 제외해야 한다", () => {
+      const rows = [
+        ["가맹점명", "이용금액"],
+        ["이마트", "0"],
+        ["쿠팡", "-"],
+        ["배달의민족", "15000"],
+      ];
+      const items = processExcelRows(rows);
+      expect(items).toEqual([{ merchant: "배달의민족", amount: 15000, category: "dining" }]);
+    });
+
+    it("따옴표로 감싸진 가맹점명은 따옴표를 제거해야 한다", () => {
+      const rows = [
+        ["가맹점명", "이용금액"],
+        ['"스타벅스 강남점"', "5000"],
+      ];
+      const items = processExcelRows(rows);
+      expect(items[0].merchant).toBe("스타벅스 강남점");
     });
   });
 });
