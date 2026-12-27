@@ -56,9 +56,19 @@ export function decodeXmlEntities(str: string): string {
 }
 
 /**
- * 표준 DecompressionStream을 사용한 경량 raw deflate 압축 해제
+ * .xlsx 하나를 풀 때 허용하는 압축 해제 후 누적 바이트 상한.
+ * 조작된 압축 파일(zip bomb)이 업로드 크기 제한(10MB)을 우회해 메모리를 과도하게 점유하는 것을 막습니다.
  */
-async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
+export const MAX_DECOMPRESSED_TOTAL_BYTES = 100 * 1024 * 1024; // 100MB
+
+/** 압축 해제 누적 바이트가 상한을 초과했을 때 던지는 전용 에러 */
+class DecompressedSizeLimitError extends Error {}
+
+/**
+ * 표준 DecompressionStream을 사용한 경량 raw deflate 압축 해제
+ * @param budget 이번 zip 파일 전체에서 남은 압축 해제 허용 바이트(참조로 전달되어 엔트리 간 누적됨)
+ */
+async function inflateRaw(data: Uint8Array, budget: { remaining: number }): Promise<Uint8Array> {
   // 환경에 DecompressionStream이 있는 경우 (현대 브라우저 및 Node 18+)
   if (typeof DecompressionStream !== "undefined") {
     try {
@@ -73,6 +83,12 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
         const { value, done } = await reader.read();
         if (done) break;
         if (value) {
+          budget.remaining -= value.length;
+          if (budget.remaining < 0) {
+            throw new DecompressedSizeLimitError(
+              `엑셀 파일 압축 해제 용량이 허용 한도(${MAX_DECOMPRESSED_TOTAL_BYTES / (1024 * 1024)}MB)를 초과했습니다. 손상되었거나 비정상적으로 큰 파일일 수 있습니다.`,
+            );
+          }
           chunks.push(value);
           totalLen += value.length;
         }
@@ -84,7 +100,8 @@ async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
         offset += chunk.length;
       }
       return res;
-    } catch {
+    } catch (err) {
+      if (err instanceof DecompressedSizeLimitError) throw err;
       // 압축 해제 실패 시 폴백
     }
   }
@@ -96,6 +113,7 @@ async function parseZipEntries(buffer: ArrayBuffer): Promise<Map<string, Uint8Ar
   const bytes = new Uint8Array(buffer);
   const view = new DataView(buffer);
   const fileMap = new Map<string, Uint8Array>();
+  const decompressionBudget = { remaining: MAX_DECOMPRESSED_TOTAL_BYTES };
 
   // 1. End of Central Directory (EOCD) 레코드 검색 (시그니처: 0x06054b50)
   let eocdOffset = -1;
@@ -156,7 +174,7 @@ async function parseZipEntries(buffer: ArrayBuffer): Promise<Map<string, Uint8Ar
           fileMap.set(filename, compressedData);
         } else if (method === 8) {
           // deflate
-          const decompressed = await inflateRaw(compressedData);
+          const decompressed = await inflateRaw(compressedData, decompressionBudget);
           fileMap.set(filename, decompressed);
         }
       }
@@ -189,9 +207,10 @@ async function parseZipEntries(buffer: ArrayBuffer): Promise<Map<string, Uint8Ar
         fileMap.set(filename, compressedData);
       } else if (method === 8) {
         try {
-          const decompressed = await inflateRaw(compressedData);
+          const decompressed = await inflateRaw(compressedData, decompressionBudget);
           fileMap.set(filename, decompressed);
-        } catch {
+        } catch (err) {
+          if (err instanceof DecompressedSizeLimitError) throw err;
           // 무시
         }
       }

@@ -12,6 +12,7 @@ import {
   processExcelRows,
   parseExcelFile,
   parseExcelBufferToRows,
+  MAX_DECOMPRESSED_TOTAL_BYTES,
 } from "@/lib/importer/excelSpendingParser";
 import { MAX_EXCEL_FILE_SIZE, validateExcelFile } from "@/lib/importer/statementFileValidation";
 import type { CustomMerchantRule } from "@/lib/importer/merchantRules";
@@ -571,6 +572,23 @@ describe("excelSpendingParser", () => {
       const rows = await parseExcelBufferToRows(buffer);
       expect(rows).toEqual([["", "5500"]]);
     });
+
+    it("압축 해제 후 크기가 적당히 큰 경우(상한 이내)에는 정상적으로 끝까지 압축 해제해야 한다", async () => {
+      // 1MB 수준의 패딩을 덧붙여도 상한(100MB)에 한참 못 미치면 정상 처리되어야 한다
+      const paddedSheetXml = `${SAMPLE_SHEET_XML}<!--${"x".repeat(1024 * 1024)}-->`;
+      const buffer = buildZip([{ name: "xl/worksheets/sheet1.xml", content: paddedSheetXml, method: 8 }]);
+
+      const rows = await parseExcelBufferToRows(buffer);
+      expect(rows).toEqual([["", "5500"]]);
+    });
+
+    it("압축 해제 후 누적 크기가 상한(100MB)을 초과하면 명확한 한국어 에러로 즉시 중단해야 한다", async () => {
+      // 반복 문자는 압축률이 매우 높아 적은 메모리로도 상한을 넘는 압축 해제 결과를 재현할 수 있다
+      const hugeContent = "a".repeat(MAX_DECOMPRESSED_TOTAL_BYTES + 1024 * 1024);
+      const buffer = buildZip([{ name: "xl/worksheets/sheet1.xml", content: hugeContent, method: 8 }]);
+
+      await expect(parseExcelBufferToRows(buffer)).rejects.toThrow("허용 한도");
+    }, 30000);
   });
 
   describe("parseSheetXml / parseXmlSpreadsheet2003 손상·빈 셀 경계 케이스", () => {
