@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 interface FileDropZoneProps {
   /** 스크린리더용 버튼 이름 */
@@ -14,11 +14,13 @@ interface FileDropZoneProps {
 /** 파일을 끌어다 놓거나 클릭해서 고르는 점선 영역 */
 export function FileDropZone({ ariaLabel, icon, title, hint, onClick, onFiles }: FileDropZoneProps) {
   const [isDragOver, setIsDragOver] = useState(false);
+  const hintId = useId();
 
   return (
     <button
       type="button"
       aria-label={ariaLabel}
+      aria-describedby={hintId}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragOver(true);
@@ -38,7 +40,9 @@ export function FileDropZone({ ariaLabel, icon, title, hint, onClick, onFiles }:
     >
       {icon}
       <p className="text-xs font-bold text-ink-muted">{title}</p>
-      <p className="mt-1 text-[10px] text-ink-subtle">{hint}</p>
+      <p id={hintId} className="mt-1 text-[10px] text-ink-subtle">
+        {hint}
+      </p>
     </button>
   );
 }
