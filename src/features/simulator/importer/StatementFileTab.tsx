@@ -3,6 +3,7 @@ import { FileSpreadsheet, HelpCircle } from "lucide-react";
 import { AnalyzingLabel } from "@/features/simulator/importer/AnalyzingLabel";
 import { FileDropZone } from "@/features/simulator/importer/FileDropZone";
 import { formatFileSize, isExcelFile, takeSelectedFiles } from "@/features/simulator/importer/importerUtils";
+import { useToast } from "@/contexts/useToast";
 
 const SUPPORTED_ISSUERS = ["신한", "현대", "삼성", "KB국민", "롯데", "우리", "하나", "NH농협", "토스/뱅샐"];
 
@@ -17,7 +18,16 @@ interface StatementFileTabProps {
 /** 카드사에서 내려받은 엑셀·CSV 명세서를 올려 분석하는 탭 */
 export function StatementFileTab({ file, onSelect, onClear, isAnalyzing, onAnalyze }: StatementFileTabProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const toast = useToast();
   const fileTypeLabel = file && isExcelFile(file) ? "엑셀" : "CSV";
+
+  const handleDroppedFiles = (droppedFiles: File[]) => {
+    if (droppedFiles.length > 1) {
+      toast.warning("명세서 파일은 한 번에 1개만 업로드할 수 있어 첫 번째 파일만 선택되었습니다.");
+    }
+    const [firstFile] = droppedFiles;
+    if (firstFile) onSelect(firstFile);
+  };
 
   return (
     <div className="space-y-4">
@@ -49,7 +59,7 @@ export function StatementFileTab({ file, onSelect, onClear, isAnalyzing, onAnaly
             title="카드사 결제 내역 엑셀(.xlsx/.xls) 및 CSV 파일 업로드"
             hint="엑셀 최대 10MB, CSV 최대 5MB, UTF-8 및 EUC-KR(CP949) 자동 감지"
             onClick={() => inputRef.current?.click()}
-            onFiles={([dropped]) => onSelect(dropped)}
+            onFiles={handleDroppedFiles}
           />
         </>
       ) : (
