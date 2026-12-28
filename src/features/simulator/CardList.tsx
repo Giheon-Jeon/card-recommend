@@ -1,4 +1,4 @@
-import { Fragment, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { formatWon } from "@/lib/format";
 import { getCategoryLabel } from "@/lib/catalog/loadCatalog";
@@ -48,6 +48,13 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
   const [advice, setAdvice] = useState<CardAdviceMap>({});
   const [adviceLoading, setAdviceLoading] = useState(false);
   const [adviceError, setAdviceError] = useState(null as string | null);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   const handleGetAdvice = async () => {
     if (!apiKey) {
@@ -58,11 +65,13 @@ export function CardList({ evaluations, cardTypes, categories, onToggleCardType 
     setAdviceError(null);
     try {
       const result = await getCardAdvice(apiKey, evaluations, categories);
+      if (!isMountedRef.current) return;
       setAdvice(result);
     } catch (error) {
+      if (!isMountedRef.current) return;
       setAdviceError(error instanceof Error ? error.message : "AI 조언을 불러오지 못했습니다.");
     } finally {
-      setAdviceLoading(false);
+      if (isMountedRef.current) setAdviceLoading(false);
     }
   };
 
