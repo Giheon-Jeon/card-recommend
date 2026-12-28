@@ -42,6 +42,8 @@ export function StatementFileTab({ file, onSelect, onClear, isAnalyzing, onAnaly
 
       {!file ? (
         <>
+          {/* multiple 속성이 없어 이 다이얼로그 경로는 구조적으로 1개만 선택됩니다.
+              다중 선택 시 경고 토스트는 드롭 경로(handleDroppedFiles)에만 있습니다. */}
           <input
             type="file"
             ref={inputRef}
