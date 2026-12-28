@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Pencil, WalletCards } from "lucide-react";
 import type { CatalogEntry } from "@/types/catalog";
 import type { MyCardMeta } from "@/lib/my-cards/myCardMeta";
@@ -254,10 +254,17 @@ interface CardSpendEditorProps {
 /** 실적 산정 사용액. 금액을 누르면 이 카드만의 월 사용액으로 고칠 수 있습니다. */
 function CardSpendEditor({ cardName, spend, onChange }: CardSpendEditorProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const commit = (raw: string) => {
     onChange(Math.max(0, parseInt(raw, 10) || 0));
     setIsEditing(false);
   };
+
+  // 편집 진입 시 한 번만 포커스합니다. 매 렌더마다 포커스하면 다른 카드의
+  // 사용액 변경 등으로 부모가 리렌더될 때 입력 중인 커서 위치가 초기화됩니다.
+  useEffect(() => {
+    if (isEditing) inputRef.current?.focus();
+  }, [isEditing]);
 
   return (
     <div className="flex items-center justify-between text-[13px]">
@@ -274,7 +281,7 @@ function CardSpendEditor({ cardName, spend, onChange }: CardSpendEditorProps) {
               else if (e.key === "Escape") setIsEditing(false);
             }}
             onBlur={(e) => commit(e.target.value)}
-            ref={(el) => el?.focus()}
+            ref={inputRef}
             className="num h-8 w-28 rounded-md border border-accent bg-surface px-2 text-right font-semibold text-ink outline-none"
             aria-label={`${cardName} 월 사용액 수정`}
           />
