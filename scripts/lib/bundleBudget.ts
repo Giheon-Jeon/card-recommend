@@ -46,7 +46,14 @@ export function findInitialAssets(indexHtml: string): { scripts: string[]; style
   return { scripts: [...scripts].map(clean), styles: [...styles].map(clean) };
 }
 
-/** 파일 목록과 크기를 첫 화면 JS / 카드 데이터 / 첫 화면 CSS / 지연 로딩 JS로 나눕니다. */
+/**
+ * 파일 목록과 크기를 첫 화면 JS / 카드 데이터 / 첫 화면 CSS / 지연 로딩 JS로 나눕니다.
+ *
+ * 카탈로그 청크 이름 규칙(`cards-catalog-*.js`)에 매칭되더라도 index.html의 첫 화면 목록
+ * (스크립트·modulepreload)에 없으면 "실제로는 지연 로딩"이므로 지연 로딩 JS로 분류합니다.
+ * 파일명 규칙만 보고 무조건 카드 데이터로 묶으면, 상세 전용 청크처럼 이름만 비슷하고
+ * 실제로는 첫 화면에 안 실리는 파일까지 카드 데이터 예산에 섞여 예산 검사의 의미가 없어집니다.
+ */
 export function classifyAssets(indexHtml: string, assets: AssetSize[]): BudgetReport {
   const { scripts, styles } = findInitialAssets(indexHtml);
   const report: BudgetReport = { initialScript: [], catalogData: [], initialStyle: [], lazyChunks: [] };
@@ -54,9 +61,9 @@ export function classifyAssets(indexHtml: string, assets: AssetSize[]): BudgetRe
     if (asset.file.endsWith(".css")) {
       if (styles.includes(asset.file)) report.initialStyle.push(asset);
     } else if (asset.file.endsWith(".js")) {
-      if (CATALOG_CHUNK.test(asset.file)) report.catalogData.push(asset);
-      else if (scripts.includes(asset.file)) report.initialScript.push(asset);
-      else report.lazyChunks.push(asset);
+      if (!scripts.includes(asset.file)) report.lazyChunks.push(asset);
+      else if (CATALOG_CHUNK.test(asset.file)) report.catalogData.push(asset);
+      else report.initialScript.push(asset);
     }
   }
   return report;
