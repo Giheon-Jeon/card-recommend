@@ -10,7 +10,7 @@
  * 빌드 플러그인(vite.config.ts)이 compactCatalog를, 앱(loadCatalog)이 expandCatalogEntry를 사용합니다.
  * 이 파일은 vite.config.ts에서도 불러오므로 경로 별칭(@/)을 쓰지 않습니다.
  */
-import type { CatalogEntry } from "../../types/catalog.ts";
+import type { CatalogEntry, CatalogEntryDetailFields } from "../../types/catalog.ts";
 import { describeSpendTiers } from "./performanceText.ts";
 
 export const CARD_DETAIL_URL_PREFIX = "https://www.card-gorilla.com/card/detail/";
@@ -50,6 +50,28 @@ export function compactCatalogEntry({ fetchedAt: _fetchedAt, sourceUrl, imageUrl
 
 export function compactCatalog(entries: RawCatalogEntry[]): CompactCatalogEntry[] {
   return entries.map(compactCatalogEntry);
+}
+
+/** 상세 전용 필드만 뺀 줄인 카드 항목(목록/검색/인덱싱에 필요한 범위). */
+export type CompactCatalogEntryCore = Omit<CompactCatalogEntry, keyof CatalogEntryDetailFields>;
+
+/**
+ * 줄인 카탈로그를 "core"(목록/검색/인덱싱용, 상세 전용 필드 제외)와
+ * "detail"(sourceId로 찾는 상세 전용 필드 모음)로 나눕니다.
+ * 아직 어디서도 소비하지 않는 준비 단계 함수입니다(card-recommend-catalog-chunk-plan.md 1단계) —
+ * 4단계(상세 필드 비동기 병합)가 실제로 소비 지점을 전환하기 전까지는 번들 크기에 영향이 없습니다.
+ */
+export function splitCatalogForBundle(entries: CompactCatalogEntry[]): {
+  core: CompactCatalogEntryCore[];
+  detail: Record<number, Partial<CatalogEntryDetailFields>>;
+} {
+  const core: CompactCatalogEntryCore[] = [];
+  const detail: Record<number, Partial<CatalogEntryDetailFields>> = {};
+  for (const { annualFeeText, categoryCaps, sourceUrl, ...rest } of entries) {
+    core.push(rest);
+    detail[rest.sourceId] = { annualFeeText, categoryCaps, sourceUrl };
+  }
+  return { core, detail };
 }
 
 export function expandCatalogEntry(entry: CompactCatalogEntry): CatalogEntry {

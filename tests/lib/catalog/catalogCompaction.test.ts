@@ -8,6 +8,7 @@ import {
   compactCatalog,
   compactCatalogEntry,
   expandCatalogEntry,
+  splitCatalogForBundle,
 } from "@/lib/catalog/catalogCompaction";
 import { catalogCards } from "@/lib/catalog/loadCatalog";
 
@@ -54,5 +55,33 @@ describe("catalogCompaction", () => {
     expect(first.sourceUrl).toBe(`${CARD_DETAIL_URL_PREFIX}${first.sourceId}`);
     expect(catalogCards.filter((c) => c.imageUrl).every((c) => c.imageUrl!.startsWith("https://"))).toBe(true);
     expect(catalogCards).toHaveLength(rawCatalog.filter((c) => c.name.trim()).length);
+  });
+});
+
+describe("splitCatalogForBundle", () => {
+  const compact = compactCatalog(rawCatalog);
+  const { core, detail } = splitCatalogForBundle(compact);
+
+  it("core와 detail을 합치면 원래 줄인 카탈로그와 같다(필드 손실 없음)", () => {
+    expect(core).toHaveLength(compact.length);
+    const merged = core.map((entry) => ({ ...entry, ...detail[entry.sourceId] }));
+    // detail에 없던 필드(undefined)는 원본에도 없었어야 하므로, undefined 값을 지우고 비교합니다.
+    const strip = (e: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(e).filter(([, v]) => v !== undefined));
+    expect(merged.map(strip)).toEqual(compact.map(strip));
+  });
+
+  it("core에는 상세 전용 필드(annualFeeText, categoryCaps, sourceUrl)가 없다", () => {
+    for (const entry of core) {
+      expect(entry).not.toHaveProperty("annualFeeText");
+      expect(entry).not.toHaveProperty("categoryCaps");
+      expect(entry).not.toHaveProperty("sourceUrl");
+    }
+  });
+
+  it("detail은 sourceId별로 조회 가능하다", () => {
+    const withCaps = compact.find((e) => e.categoryCaps && Object.keys(e.categoryCaps).length > 0);
+    expect(withCaps).toBeDefined();
+    expect(detail[withCaps!.sourceId]?.categoryCaps).toEqual(withCaps!.categoryCaps);
   });
 });
