@@ -5,7 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import path from 'node:path'
 import fs from 'node:fs'
 import { createHash } from 'node:crypto'
-import { compactCatalog, latestFetchedAt } from './src/lib/catalog/catalogCompaction.ts'
+import { compactCatalog, latestFetchedAt, splitCatalogForBundle } from './src/lib/catalog/catalogCompaction.ts'
 
 const rootDir = import.meta.dirname
 
@@ -84,14 +84,47 @@ function cardTrackerPwaPlugin(): Plugin {
   }
 }
 
+const CATALOG_JSON_PATH = path.resolve(rootDir, 'data/catalog/cards-catalog.json')
+
+/**
+ * 원본 카탈로그(data/catalog/cards-catalog.json)를 읽어 파싱합니다. 플러그인/define에서 공용으로 씁니다.
+ * JSON.parse 결과라 compactCatalogPlugin의 transform 훅과 동일하게 any로 둡니다(호출부에서 필요한 모양으로 씀).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function readRawCatalog(): any[] {
+  return JSON.parse(fs.readFileSync(CATALOG_JSON_PATH, 'utf-8'))
+}
+
+/** 상세 전용 필드(annualFeeText/categoryCaps/sourceUrl)만 담은 가상 모듈 ID. 아직 어디서도 import하지 않습니다(4단계 전까지 준비만). */
+const CATALOG_DETAIL_VIRTUAL_ID = 'virtual:cards-catalog-detail'
+const RESOLVED_CATALOG_DETAIL_VIRTUAL_ID = '\0' + CATALOG_DETAIL_VIRTUAL_ID
+
+/** loadCatalog.ts의 catalogCards 필터(이름 없는 항목 제외)와 반드시 같아야 합니다. catalogCardCount(pwa.ts용) 계산에 씁니다. */
+function isNamedCatalogEntry(entry: { name?: string }): boolean {
+  return Boolean(entry.name?.trim())
+}
+
 /**
  * 카드 카탈로그 JSON을 번들에 넣기 전에 줄입니다(수집 시각 제거, 주소 앞부분 생략).
  * 개발·테스트·빌드 모두 같은 모양을 받도록 항상 적용하며, 앱은 loadCatalog에서 다시 펼칩니다.
+ *
+ * `virtual:cards-catalog-detail`은 상세 전용 필드만 따로 묶어 노출하는 가상 모듈입니다(1단계
+ * splitCatalogForBundle 사용). 가상 모듈이라 dev 서버와 빌드가 같은 변환 코드를 타므로
+ * "개발·테스트·빌드 모두 같은 모양" 원칙이 그대로 유지됩니다. 아직 어디서도 import하지 않아
+ * 실제 번들 크기에는 영향이 없습니다.
  */
 function compactCatalogPlugin(): Plugin {
   return {
     name: 'card-tracker-compact-catalog',
     enforce: 'pre',
+    resolveId(id) {
+      if (id === CATALOG_DETAIL_VIRTUAL_ID) return RESOLVED_CATALOG_DETAIL_VIRTUAL_ID
+    },
+    load(id) {
+      if (id !== RESOLVED_CATALOG_DETAIL_VIRTUAL_ID) return null
+      const { detail } = splitCatalogForBundle(compactCatalog(readRawCatalog()))
+      return `export default ${JSON.stringify(detail)}`
+    },
     transform(code, id) {
       if (!/[\\/]cards-catalog\.json$/.test(id.split('?')[0])) return null
       return { code: JSON.stringify(compactCatalog(JSON.parse(code))), map: null }
@@ -100,14 +133,16 @@ function compactCatalogPlugin(): Plugin {
 }
 
 /** 카탈로그 수집 기준일. 번들에서는 fetchedAt을 빼므로 빌드할 때 한 번 계산해 상수로 넣습니다. */
-const catalogFetchedAt = latestFetchedAt(
-  JSON.parse(fs.readFileSync(path.resolve(rootDir, 'data/catalog/cards-catalog.json'), 'utf-8')),
-)
+const catalogFetchedAt = latestFetchedAt(readRawCatalog() as { fetchedAt?: string }[])
+
+/** 카드 장수(이름 있는 카드만, catalogCards와 동일 기준). pwa.ts가 catalogCards 전체 대신 이 숫자만 씁니다. */
+const catalogCardCount = (readRawCatalog() as { name?: string }[]).filter(isNamedCatalogEntry).length
 
 // https://vite.dev/config/
 export default defineConfig({
   define: {
     __CATALOG_FETCHED_AT__: JSON.stringify(catalogFetchedAt),
+    __CATALOG_CARD_COUNT__: JSON.stringify(catalogCardCount),
   },
   plugins: [compactCatalogPlugin(), react(), tailwindcss(), cardTrackerPwaPlugin()],
   resolve: {
@@ -121,6 +156,9 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.includes('cards-catalog-detail')) {
+            return 'cards-catalog-detail'
+          }
           if (id.includes('cards-catalog.json')) {
             return 'cards-catalog'
           }

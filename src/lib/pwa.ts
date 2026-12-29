@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { catalogCards } from "@/lib/catalog/loadCatalog";
 
 /**
  * PWA 지원: 오프라인에서 되는 기능 목록, 서비스 워커 등록, 온라인/오프라인 상태 훅
@@ -17,7 +16,7 @@ export const OFFLINE_CAPABILITIES: OfflineCapabilityItem[] = [
     id: "catalog-gallery",
     feature: "카드 갤러리 및 조건별 필터·비교",
     availableOffline: true,
-    description: `로컬 캐싱된 ${catalogCards.length.toLocaleString("ko-KR")}개 전체 카드 카탈로그 검색, 혜택 비교 및 인쇄`,
+    description: `로컬 캐싱된 ${__CATALOG_CARD_COUNT__.toLocaleString("ko-KR")}개 전체 카드 카탈로그 검색, 혜택 비교 및 인쇄`,
   },
   {
     id: "my-cards",
