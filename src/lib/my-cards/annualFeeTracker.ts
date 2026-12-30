@@ -9,7 +9,7 @@ import {
   calculatePerformanceProgress,
   getCardPerformanceTiers,
   tiersFromMinSpends,
-} from "@/lib/benefits/performanceTracker";
+} from "@/lib/catalog/performanceTracker";
 import {
   type MyCardMeta,
   normalizeAnnualFeeMonth,

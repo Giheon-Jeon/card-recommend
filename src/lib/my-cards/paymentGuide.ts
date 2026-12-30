@@ -12,7 +12,7 @@ import {
   calculatePerformanceProgress,
   tiersFromMinSpends,
   type PerformanceProgress,
-} from "@/lib/benefits/performanceTracker";
+} from "@/lib/catalog/performanceTracker";
 
 /**
  * 내 카드 결제 가이드.

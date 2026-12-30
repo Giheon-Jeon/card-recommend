@@ -5,7 +5,7 @@ import {
   getCardPerformanceTiers,
   calculatePerformanceProgress,
   tiersFromMinSpends,
-} from "@/lib/benefits/performanceTracker";
+} from "@/lib/catalog/performanceTracker";
 import type { CatalogEntry } from "@/types/catalog";
 
 describe("performanceTracker", () => {

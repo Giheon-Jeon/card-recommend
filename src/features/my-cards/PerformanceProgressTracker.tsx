@@ -4,7 +4,7 @@ import {
   calculatePerformanceProgress,
   hasConfirmedPerformanceStandard,
   type PerformanceProgress,
-} from "@/lib/benefits/performanceTracker";
+} from "@/lib/catalog/performanceTracker";
 import {
   getPerformanceDdayInfo,
   type PerformanceDdayInfo,

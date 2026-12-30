@@ -11,7 +11,7 @@ import {
   calculateDailyRecommendedSpend,
   getPerformanceDdayInfo,
 } from "@/lib/my-cards/performanceDday";
-import { calculatePerformanceProgress } from "@/lib/benefits/performanceTracker";
+import { calculatePerformanceProgress } from "@/lib/catalog/performanceTracker";
 import { parseAmountValue } from "@/lib/importer/csvSpendingParser";
 import { copyTextToClipboard } from "@/lib/share/recommendationShare";
 import { parseAndValidateMyCardsBackup } from "@/lib/my-cards/myCardsBackup";

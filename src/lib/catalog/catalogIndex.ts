@@ -2,7 +2,7 @@ import type { CatalogEntry } from "@/types/catalog";
 import type { CategoryId } from "@/types/card";
 import { catalogCards, isInfoInsufficient } from "@/lib/catalog/loadCatalog";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
-import { getCardPerformanceTiers, hasConfirmedPerformanceStandard } from "@/lib/benefits/performanceTracker";
+import { getCardPerformanceTiers, hasConfirmedPerformanceStandard } from "@/lib/catalog/performanceTracker";
 
 /** 혜택 요약에 "전월실적 조건 없이" 류의 문구가 명시된 경우 */
 const NO_PERFORMANCE_PATTERN =
@@ -87,47 +87,47 @@ export function buildCatalogIndex(cards: CatalogEntry[] = catalogCards): Catalog
   const annualFeeById = new Map<number, number>();
   const minPerformanceById = new Map<number, number>();
 
-  for (const card of cards) {
-    cardMap.set(card.sourceId, card);
+  for (const entry of cards) {
+    cardMap.set(entry.sourceId, entry);
 
     // 고급 필터용 인덱스: 혜택 카테고리 / 연회비 / 최소 전월실적
-    for (const categoryId of deriveBenefitCategories(card)) {
+    for (const categoryId of deriveBenefitCategories(entry)) {
       let set = benefitCategoryMap.get(categoryId);
       if (!set) {
         set = new Set<number>();
         benefitCategoryMap.set(categoryId, set);
       }
-      set.add(card.sourceId);
+      set.add(entry.sourceId);
     }
-    if (typeof card.annualFee === "number" && Number.isFinite(card.annualFee)) {
-      annualFeeById.set(card.sourceId, card.annualFee);
+    if (typeof entry.annualFee === "number" && Number.isFinite(entry.annualFee)) {
+      annualFeeById.set(entry.sourceId, entry.annualFee);
     }
-    const minPerformance = deriveMinPerformance(card);
+    const minPerformance = deriveMinPerformance(entry);
     if (minPerformance !== undefined) {
-      minPerformanceById.set(card.sourceId, minPerformance);
+      minPerformanceById.set(entry.sourceId, minPerformance);
     }
 
     // 카드사별 인덱스
-    if (card.issuer) {
-      const list = issuerMap.get(card.issuer) ?? [];
-      list.push(card.sourceId);
-      issuerMap.set(card.issuer, list);
+    if (entry.issuer) {
+      const list = issuerMap.get(entry.issuer) ?? [];
+      list.push(entry.sourceId);
+      issuerMap.set(entry.issuer, list);
     }
 
     // 카드 유형(신용/체크)별 인덱스
-    if (card.category) {
-      const list = categoryMap.get(card.category) ?? [];
-      list.push(card.sourceId);
-      categoryMap.set(card.category, list);
+    if (entry.category) {
+      const list = categoryMap.get(entry.category) ?? [];
+      list.push(entry.sourceId);
+      categoryMap.set(entry.category, list);
     }
 
     // 정보 충분 카드 식별
-    if (!isInfoInsufficient(card)) {
-      validInfoCardIds.add(card.sourceId);
+    if (!isInfoInsufficient(entry)) {
+      validInfoCardIds.add(entry.sourceId);
     }
 
     // 검색 토큰 인덱싱 (카드명, 카드사, 카테고리, 혜택 요약)
-    const combinedText = `${card.name} ${card.issuer} ${card.category} ${card.benefitSummary ?? ""}`;
+    const combinedText = `${entry.name} ${entry.issuer} ${entry.category} ${entry.benefitSummary ?? ""}`;
     const tokens = extractTokens(combinedText);
 
     for (const token of tokens) {
@@ -136,7 +136,7 @@ export function buildCatalogIndex(cards: CatalogEntry[] = catalogCards): Catalog
         set = new Set<number>();
         tokenMap.set(token, set);
       }
-      set.add(card.sourceId);
+      set.add(entry.sourceId);
     }
   }
 
