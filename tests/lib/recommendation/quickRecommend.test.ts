@@ -9,7 +9,7 @@ import {
 } from "@/lib/recommendation/quickRecommend";
 import { getRecommendableCatalogCards } from "@/lib/catalog/recommendableCards";
 import { catalogCards } from "@/lib/catalog/loadCatalog";
-import categories from "../../data/categories.json";
+import categories from "../../../data/categories.json";
 
 const categoryIds = categories.map((c) => c.id);
 const sum = (profile: Record<string, number>) => Object.values(profile).reduce((a, b) => a + b, 0);
