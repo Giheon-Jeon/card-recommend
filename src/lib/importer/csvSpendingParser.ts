@@ -1,5 +1,5 @@
 import type { ParsedSpendingItem } from "@/lib/importer/importerParser";
-import { KEYWORD_MAP } from "@/lib/catalog/categoryKeywords";
+import { KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/catalog/categoryKeywords";
 import {
   matchCustomMerchantRule,
   getStoredMerchantRules,
@@ -277,8 +277,6 @@ export function inferCategory(
     return customMatch.category;
   }
 
-  const targetText = `${merchant} ${sector || ""}`.toLowerCase();
-
   // 2) 업종명 기반 2차 매칭
   if (sector) {
     const sectorClean = sector.replace(/\s+/g, "");
@@ -289,10 +287,11 @@ export function inferCategory(
     }
   }
 
-  // 3) 가맹점명 및 업종명을 기존 KEYWORD_MAP과 대조
+  // 3) 가맹점명 및 업종명을 기존 KEYWORD_MAP과 대조 (importerParser.ts와 동일한 단어 경계 가드 사용)
+  const targetText = `${merchant} ${sector || ""}`;
   for (const [category, keywords] of Object.entries(KEYWORD_MAP)) {
     for (const kw of keywords) {
-      if (targetText.includes(kw.toLowerCase())) {
+      if (matchesCategoryKeyword(targetText, kw)) {
         return category;
       }
     }

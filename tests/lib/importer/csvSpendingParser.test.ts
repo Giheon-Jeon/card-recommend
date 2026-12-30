@@ -173,6 +173,26 @@ describe("csvSpendingParser 유틸리티 테스트", () => {
       expect(inferCategory("서울아산병원")).toBe("etc");
       expect(inferCategory("김앤장법률사무소")).toBe("etc");
     });
+
+    it("'마트' 부분 문자열을 포함하지만 실제로는 마트가 아닌 가맹점을 'mart'로 오분류하지 않아야 한다", () => {
+      // 전자제품 매장 "하이마트": KEYWORD_MAP 1차 매칭에서 걸리지 않고
+      // fallback(3단계)까지 내려가는데, 부분 문자열 매칭("이마트", "마트")에 걸려
+      // 잘못 "mart"로 분류되던 버그. importerParser.ts의 matchesCategoryKeyword와
+      // 동일한 단어 경계 가드(KEYWORD_FALSE_POSITIVE_PATTERNS 제외 규칙)가 적용돼야 한다.
+      expect(inferCategory("하이마트")).not.toBe("mart");
+      expect(inferCategory("하이마트")).toBe("etc");
+
+      // "스마트폰매장": "스마트"에 포함된 "마트" 부분 문자열 오탐 케이스
+      expect(inferCategory("스마트폰매장")).not.toBe("mart");
+      expect(inferCategory("스마트폰매장")).toBe("etc");
+    });
+
+    it("한글 가맹점명에서 실제로 유효한 'mart' 키워드 매칭은 그대로 동작해야 한다", () => {
+      // 오탐 방지 가드가 과도하게 적용되어 정상적인 매칭까지 막지 않는지 확인
+      expect(inferCategory("우리동네마트")).toBe("mart");
+      expect(inferCategory("이마트 용산점")).toBe("mart");
+      expect(inferCategory("홈플러스 강서점")).toBe("mart");
+    });
   });
 
   describe("parseCsvContent (종합 파싱)", () => {
