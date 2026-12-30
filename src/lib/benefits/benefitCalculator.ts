@@ -2,6 +2,11 @@ import type { Benefit, Card, CategoryId, MerchantSpending, SpendingProfile } fro
 import type { CardEvaluation, CategoryBreakdown } from "@/types/recommendation";
 import { brandsOfCategory } from "@/lib/catalog/merchantBrands";
 
+/** 음수나 falsy 값을 0으로 보정합니다. */
+function clampNonNegative(value: number): number {
+  return Math.max(0, value || 0);
+}
+
 /**
  * 개별 지출 금액을 정규화합니다.
  * 유한한 숫자가 아니거나(NaN, Infinity 등) 0 이하인 음수 금액은 0으로 보정합니다.
@@ -326,8 +331,8 @@ export interface BreakEvenAnalysis {
  * 공식: (월간 예상 혜택 * 12) - 국내외 기본 연회비
  */
 export function calculateAnnualNetBenefit(monthlyBenefit: number, annualFee: number = 0): number {
-  const safeMonthly = Math.max(0, monthlyBenefit || 0);
-  const safeAnnualFee = Math.max(0, annualFee || 0);
+  const safeMonthly = clampNonNegative(monthlyBenefit);
+  const safeAnnualFee = clampNonNegative(annualFee);
   return Math.round(safeMonthly * 12 - safeAnnualFee);
 }
 
@@ -338,8 +343,8 @@ export function calculateAnnualNetBenefit(monthlyBenefit: number, annualFee: num
  * - 월간 예상 혜택이 0 이하: null (회수 불가)
  */
 export function calculateBreakEvenMonths(monthlyBenefit: number, annualFee: number = 0): number | null {
-  const safeAnnualFee = Math.max(0, annualFee || 0);
-  const safeMonthly = Math.max(0, monthlyBenefit || 0);
+  const safeAnnualFee = clampNonNegative(annualFee);
+  const safeMonthly = clampNonNegative(monthlyBenefit);
 
   if (safeAnnualFee <= 0) return 0;
   if (safeMonthly <= 0) return null;
@@ -355,7 +360,7 @@ export function calculateBreakEvenMonths(monthlyBenefit: number, annualFee: numb
  * - 1개월 이상: "약 X개월" (소수점 1자리 표기)
  */
 export function formatBreakEvenPeriod(breakEvenMonths: number | null, annualFee: number = 0): string {
-  const safeAnnualFee = Math.max(0, annualFee || 0);
+  const safeAnnualFee = clampNonNegative(annualFee);
   if (safeAnnualFee <= 0) {
     return "연회비 없음 (즉시 혜택)";
   }
@@ -375,8 +380,8 @@ export function formatBreakEvenPeriod(breakEvenMonths: number | null, annualFee:
  * 월간 예상 혜택과 연회비를 바탕으로 종합 손익분기점(BEP) 및 연간 순혜택 지표를 산출합니다.
  */
 export function analyzeBreakEven(monthlyBenefit: number, annualFee: number = 0): BreakEvenAnalysis {
-  const safeAnnualFee = Math.max(0, annualFee || 0);
-  const safeMonthly = Math.max(0, monthlyBenefit || 0);
+  const safeAnnualFee = clampNonNegative(annualFee);
+  const safeMonthly = clampNonNegative(monthlyBenefit);
   const annualBenefit = safeMonthly * 12;
   const annualNetBenefit = calculateAnnualNetBenefit(safeMonthly, safeAnnualFee);
   const breakEvenMonths = calculateBreakEvenMonths(safeMonthly, safeAnnualFee);
