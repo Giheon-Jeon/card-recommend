@@ -9,6 +9,15 @@ import type {
 import { calculateQualifyingSpend, computeCategoryBenefit, evaluateCard } from "@/lib/benefits/benefitCalculator";
 import { rankCards } from "@/lib/benefits/recommender";
 
+/** 카드별로 현재 전체 지출 기준 도달 가능한 최대 실적(제외 카테고리 반영)을 산출합니다. */
+function buildMaxQualifyingMap(cards: Card[], spending: SpendingProfile): Map<string, number> {
+  const maxQualifyingByCard = new Map<string, number>();
+  for (const card of cards) {
+    maxQualifyingByCard.set(card.id, calculateQualifyingSpend(card, spending));
+  }
+  return maxQualifyingByCard;
+}
+
 /** 포트폴리오 추천 탐색 옵션 */
 export interface RecommendPortfolioOptions {
   /** 조합 탐색 시 고려할 후보군 최대 카드 수 (기본값: 16) */
@@ -82,11 +91,7 @@ export function evaluateCombination(
     candidateCards: Card[];
   }> = [];
 
-  // 카드별로 현재 전체 지출 기준 도달 가능한 최대 실적(제외 카테고리 반영)을 산출
-  const maxQualifyingByCard = new Map<string, number>();
-  for (const card of cards) {
-    maxQualifyingByCard.set(card.id, calculateQualifyingSpend(card, spending));
-  }
+  const maxQualifyingByCard = buildMaxQualifyingMap(cards, spending);
 
   for (const [category, spend] of activeEntries) {
     const ratedCards = cards
@@ -312,10 +317,7 @@ function getCandidatePool(
     .filter(([, amount]) => (amount || 0) > 0)
     .map(([cat]) => cat);
 
-  const maxQualifyingByCard = new Map<string, number>();
-  for (const c of cards) {
-    maxQualifyingByCard.set(c.id, calculateQualifyingSpend(c, spending));
-  }
+  const maxQualifyingByCard = buildMaxQualifyingMap(cards, spending);
 
   for (const cat of activeCategories) {
     // 정렬 비교마다 혜택률을 다시 구하지 않도록 카드별로 한 번만 계산합니다.
