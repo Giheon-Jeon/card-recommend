@@ -1,5 +1,5 @@
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import App from "@/App";
 import { catalogCards } from "@/lib/catalog/loadCatalog";
 import { CARD_SNAPSHOT_STORAGE_KEY } from "@/lib/my-cards/cardChanges";
@@ -125,41 +125,67 @@ describe("App", () => {
   });
 
   it("공유 링크로 비교함 카드 목록을 받으면 안내 토스트가 뜬다", () => {
-    render(<App initialShare={{ tab: "gallery", compare: [1, 2, 3] }} />);
+    // ToastContext의 4000ms 실제 타이머가 전체 스위트 동시 실행 시 타임아웃 플레이키의
+    // 후보로 지목되어, fake timer로 실제 지연 없이 검증하고 보류 타이머가 없는지도 확인한다.
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<App initialShare={{ tab: "gallery", compare: [1, 2, 3] }} />);
 
-    expect(screen.getByText("공유된 카드 3장을 비교함에 담았습니다.")).toBeInTheDocument();
+      expect(screen.getByText("공유된 카드 3장을 비교함에 담았습니다.")).toBeInTheDocument();
+
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("공유 링크로 지출 비율만 받으면 비율 전용 안내 토스트가 뜨고 시뮬레이터 탭으로 이동한다", async () => {
-    render(
-      <App
-        initialShare={{
-          tab: "simulator",
-          spending: { transport: 1 },
-          ratioOnly: true,
-          hasSpendingBackup: false,
-        }}
-      />,
-    );
+  it("공유 링크로 지출 비율만 받으면 비율 전용 안내 토스트가 뜨고 시뮬레이터 탭으로 이동한다", () => {
+    // tab 상태는 initialShare.tab을 초기값으로 그대로 쓰므로(App.tsx) 렌더 직후 바로 확인할 수 있다.
+    // (testing-library의 waitFor는 vitest fake timer를 인식하지 못해 폴링이 멈추므로 fake timer와 함께 쓰지 않는다.)
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(
+        <App
+          initialShare={{
+            tab: "simulator",
+            spending: { transport: 1 },
+            ratioOnly: true,
+            hasSpendingBackup: false,
+          }}
+        />,
+      );
 
-    expect(screen.getByText("공유된 지출 비율을 시뮬레이터에 불러왔습니다.")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: /혜택 시뮬레이터/ })).toHaveAttribute("aria-current", "page"),
-    );
+      expect(screen.getByText("공유된 지출 비율을 시뮬레이터에 불러왔습니다.")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /혜택 시뮬레이터/ })).toHaveAttribute("aria-current", "page");
+
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("공유 링크로 지출 금액을 받으면 금액 전용 안내 토스트가 뜬다", () => {
-    render(
-      <App
-        initialShare={{
-          tab: "gallery",
-          spending: { transport: 100000 },
-          ratioOnly: false,
-          hasSpendingBackup: true,
-        }}
-      />,
-    );
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(
+        <App
+          initialShare={{
+            tab: "gallery",
+            spending: { transport: 100000 },
+            ratioOnly: false,
+            hasSpendingBackup: true,
+          }}
+        />,
+      );
 
-    expect(screen.getByText("공유된 지출을 시뮬레이터에 불러왔습니다.")).toBeInTheDocument();
+      expect(screen.getByText("공유된 지출을 시뮬레이터에 불러왔습니다.")).toBeInTheDocument();
+
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
