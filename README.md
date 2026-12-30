@@ -164,6 +164,7 @@ npm run fetch:catalog -- --limits-only --api-cache=.cache/card-api  # 해석 규
 
 - 서버가 없고 모든 데이터는 브라우저 저장소에만 보관됩니다.
 - CSP 등 보안 헤더를 적용했고, Gemini API Key는 기본적으로 탭을 닫으면 지워지는 sessionStorage에 저장합니다. → [Gemini API Key 보안 검토](docs/gemini-api-key-security-review.md)
+- npm(11+)은 의존성의 install 스크립트를 기본 차단하고, `npm approve-scripts`로 승인한 패키지만 `package.json`의 `allowScripts`에 올려 실행을 허용합니다. 현재 `esbuild`만 승인되어 있으며, 그 postinstall은 플랫폼에 맞는 `@esbuild/*` 바이너리 패키지를 고르는 용도일 뿐 임의 코드를 내려받지 않습니다.
 </details>
 
 <details>
