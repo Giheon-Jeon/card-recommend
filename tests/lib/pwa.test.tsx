@@ -6,6 +6,16 @@ import axe from "axe-core";
 import { registerServiceWorker } from "@/lib/pwa";
 import { OfflineStatusBanner } from "@/components/OfflineStatusBanner";
 import { injectPrecacheManifest, isPrecacheAsset } from "../../vite.config";
+import { catalogCards } from "@/lib/catalog/loadCatalog";
+
+describe("__CATALOG_CARD_COUNT__와 catalogCards 정합성", () => {
+  it("빌드 타임 상수 __CATALOG_CARD_COUNT__는 loadCatalog의 catalogCards 개수와 일치해야 한다", () => {
+    // vite.config.ts의 catalogCardCount와 loadCatalog.ts의 catalogCards 필터는
+    // 같은 기준(이름 있는 카드)을 각자 구현하므로, 한쪽만 바뀌면 조용히 틀어질 수 있다.
+    // 상수끼리 비교하지 않고 실제 카탈로그 데이터에서 계산한 값과 비교한다.
+    expect(__CATALOG_CARD_COUNT__).toBe(catalogCards.length);
+  });
+});
 
 describe("PWA Manifest & Service Worker Asset Verification", () => {
   it("manifest.webmanifest 파일이 유효한 JSON이며 standalone, 테마 컬러, 아이콘 설정을 포함해야 한다", () => {
