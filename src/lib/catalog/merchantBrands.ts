@@ -1,5 +1,11 @@
 import type { CategoryId } from "@/types/card";
-import { BENEFIT_TEXT_KEYWORDS, KEYWORD_MAP, matchesCategoryKeyword } from "@/lib/catalog/categoryKeywords";
+import {
+  alphaWordBoundary,
+  BENEFIT_TEXT_KEYWORDS,
+  escapeRegExp,
+  KEYWORD_MAP,
+  matchesCategoryKeyword,
+} from "@/lib/catalog/categoryKeywords";
 
 /**
  * 특정 브랜드(가맹점)에서만 주는 혜택을 알아보기 위한 브랜드 목록.
@@ -104,11 +110,8 @@ const EXTRA_GENERIC: Partial<Record<CategoryId, RegExp>> = {
 /** 브랜드를 이만큼 나열하면 카테고리 대부분을 덮는다고 보고 카테고리 전체 혜택으로 다룹니다. */
 const BROAD_BRAND_COUNT = 3;
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 function brandPattern(keyword: string, descriptor: string | undefined): RegExp {
-  const prefix = /^[A-Za-z]/.test(keyword) ? "(?<![A-Za-z])" : "";
-  const suffix = /[A-Za-z]$/.test(keyword) ? "(?![A-Za-z])" : /\d$/.test(keyword) ? "(?!\\d)" : "";
+  const { prefix, suffix } = alphaWordBoundary(keyword);
   const tail = descriptor ? `(?:\\s*(?:${descriptor}))?` : "";
   return new RegExp(`${prefix}${escapeRegExp(keyword)}${suffix}${tail}`, "gi");
 }

@@ -43,6 +43,23 @@ const KEYWORD_FALSE_POSITIVE_PATTERNS: Record<string, RegExp> = {
 
 const KEYWORD_REGEX_CACHE = new Map<string, RegExp>();
 
+/** 정규식 특수문자를 이스케이프합니다. */
+export function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** 영문 키워드 앞뒤에 알파벳/숫자가 이어 붙는 것을 막는 단어 경계 패턴을 반환합니다. */
+export function alphaWordBoundary(keyword: string): { prefix: string; suffix: string } {
+  const startsWithAlpha = /^[A-Za-z]/.test(keyword);
+  const endsWithAlpha = /[A-Za-z]$/.test(keyword);
+  const endsWithDigit = /\d$/.test(keyword);
+
+  return {
+    prefix: startsWithAlpha ? "(?<![A-Za-z])" : "",
+    suffix: endsWithAlpha ? "(?![A-Za-z])" : endsWithDigit ? "(?!\\d)" : "",
+  };
+}
+
 /**
  * 카테고리 키워드 매칭 헬퍼 함수
  * - 영문 약어 키워드(KT, CU, SSG, KTX, SRT 등)에 영문 단어 경계((?<![A-Za-z])...(?![A-Za-z])) 적용
@@ -61,15 +78,8 @@ export function matchesCategoryKeyword(text: string, keyword: string): boolean {
 
   let regex = KEYWORD_REGEX_CACHE.get(keyword);
   if (!regex) {
-    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const startsWithAlpha = /^[A-Za-z]/.test(keyword);
-    const endsWithAlpha = /[A-Za-z]$/.test(keyword);
-    const endsWithDigit = /\d$/.test(keyword);
-
-    const prefix = startsWithAlpha ? "(?<![A-Za-z])" : "";
-    const suffix = endsWithAlpha ? "(?![A-Za-z])" : endsWithDigit ? "(?!\\d)" : "";
-
-    regex = new RegExp(`${prefix}${escaped}${suffix}`, "i");
+    const { prefix, suffix } = alphaWordBoundary(keyword);
+    regex = new RegExp(`${prefix}${escapeRegExp(keyword)}${suffix}`, "i");
     KEYWORD_REGEX_CACHE.set(keyword, regex);
   }
 
