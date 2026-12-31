@@ -1,4 +1,4 @@
-import type { Benefit, Card, CategoryId, MerchantSpending, SpendingProfile } from "@/types/card";
+import type { Benefit, Card, CategoryId, MerchantSpending, PerformanceTier, SpendingProfile } from "@/types/card";
 import type { CardEvaluation, CategoryBreakdown } from "@/types/recommendation";
 import { brandsOfCategory } from "@/lib/catalog/merchantBrands";
 
@@ -228,6 +228,78 @@ export function getBenefitCacheStats(): { size: number; hits: number; misses: nu
 }
 
 /**
+ * 적용 구간의 카테고리별 혜택 내역을 계산하고, 구간별 월 통합 한도를 넘으면 같은 비율로 줄입니다.
+ */
+function computeTierBreakdown(
+  tier: PerformanceTier,
+  normalizedSpending: SpendingProfile,
+  merchantSpending?: MerchantSpending,
+): { breakdown: CategoryBreakdown[]; totalMonthlyBenefit: number } {
+  const breakdown: CategoryBreakdown[] = [];
+  let totalMonthlyBenefit = 0;
+
+  for (const [category, benefits] of groupBenefitsByCategory(tier.benefits)) {
+    const spend = normalizeSpendAmount(normalizedSpending[category]);
+    const result = computeCategoryBenefit(benefits, spend, merchantSpending);
+    breakdown.push({
+      category,
+      spend,
+      benefitAmount: result.amount,
+      capped: result.capped,
+      ...(result.merchantLimited && { merchantLimited: true }),
+      ...(result.merchantAssumed && { merchantAssumed: true }),
+    });
+    totalMonthlyBenefit += result.amount;
+  }
+
+  // 구간별 월 통합 한도: 혜택 합계가 한도를 넘으면 카테고리별 혜택을 같은 비율로 줄입니다.
+  const tierCap = tier.monthlyCap;
+  if (tierCap !== undefined && Number.isFinite(tierCap) && tierCap >= 0 && totalMonthlyBenefit > tierCap) {
+    const ratio = totalMonthlyBenefit > 0 ? tierCap / totalMonthlyBenefit : 0;
+    for (const row of breakdown) {
+      if (row.benefitAmount > 0) {
+        row.benefitAmount *= ratio;
+        row.capped = true;
+      }
+    }
+    totalMonthlyBenefit = tierCap;
+  }
+
+  return { breakdown, totalMonthlyBenefit };
+}
+
+/**
+ * 카드 한 장에 대해 주어진 지출 프로필 기준 혜택을 캐시 없이 계산합니다.
+ */
+function computeCardEvaluation(
+  card: Card,
+  spending: SpendingProfile,
+  merchantSpending?: MerchantSpending,
+): CardEvaluation {
+  const normalizedSpending = normalizeSpendingProfile(spending);
+  const qualifyingSpend = calculateQualifyingSpend(card, normalizedSpending);
+  const tierIndex = findApplicableTierIndex(card, qualifyingSpend);
+
+  const { breakdown, totalMonthlyBenefit } =
+    tierIndex !== null && card.tiers[tierIndex]
+      ? computeTierBreakdown(card.tiers[tierIndex], normalizedSpending, merchantSpending)
+      : { breakdown: [] as CategoryBreakdown[], totalMonthlyBenefit: 0 };
+
+  const safeAnnualFee = Number.isFinite(card.annualFee) ? card.annualFee : 0;
+  const netMonthlyBenefit = totalMonthlyBenefit - safeAnnualFee / 12;
+
+  return {
+    card,
+    qualifyingSpend,
+    meetsMinimum: tierIndex !== null,
+    tierIndex,
+    breakdown,
+    totalMonthlyBenefit,
+    netMonthlyBenefit,
+  };
+}
+
+/**
  * 카드 한 장에 대해 주어진 지출 프로필 기준 혜택을 계산합니다 (LRU 캐시 적용).
  * merchantSpending: 브랜드별 지출. 없으면 브랜드 한정 혜택은 카테고리 지출의 DEFAULT_MERCHANT_SHARE에 적용됩니다.
  */
@@ -252,55 +324,7 @@ export function evaluateCard(
   }
 
   cacheMisses++;
-  const normalizedSpending = normalizeSpendingProfile(spending);
-  const qualifyingSpend = calculateQualifyingSpend(card, normalizedSpending);
-  const tierIndex = findApplicableTierIndex(card, qualifyingSpend);
-
-  const breakdown: CategoryBreakdown[] = [];
-  let totalMonthlyBenefit = 0;
-
-  if (tierIndex !== null && card.tiers[tierIndex]) {
-    const tier = card.tiers[tierIndex];
-    for (const [category, benefits] of groupBenefitsByCategory(tier.benefits)) {
-      const spend = normalizeSpendAmount(normalizedSpending[category]);
-      const result = computeCategoryBenefit(benefits, spend, merchantSpending);
-      breakdown.push({
-        category,
-        spend,
-        benefitAmount: result.amount,
-        capped: result.capped,
-        ...(result.merchantLimited && { merchantLimited: true }),
-        ...(result.merchantAssumed && { merchantAssumed: true }),
-      });
-      totalMonthlyBenefit += result.amount;
-    }
-
-    // 구간별 월 통합 한도: 혜택 합계가 한도를 넘으면 카테고리별 혜택을 같은 비율로 줄입니다.
-    const tierCap = tier.monthlyCap;
-    if (tierCap !== undefined && Number.isFinite(tierCap) && tierCap >= 0 && totalMonthlyBenefit > tierCap) {
-      const ratio = totalMonthlyBenefit > 0 ? tierCap / totalMonthlyBenefit : 0;
-      for (const row of breakdown) {
-        if (row.benefitAmount > 0) {
-          row.benefitAmount *= ratio;
-          row.capped = true;
-        }
-      }
-      totalMonthlyBenefit = tierCap;
-    }
-  }
-
-  const safeAnnualFee = Number.isFinite(card.annualFee) ? card.annualFee : 0;
-  const netMonthlyBenefit = totalMonthlyBenefit - safeAnnualFee / 12;
-
-  const result: CardEvaluation = {
-    card,
-    qualifyingSpend,
-    meetsMinimum: tierIndex !== null,
-    tierIndex,
-    breakdown,
-    totalMonthlyBenefit,
-    netMonthlyBenefit,
-  };
+  const result = computeCardEvaluation(card, spending, merchantSpending);
 
   if (useCache) {
     if (benefitEvaluationCache.size >= BENEFIT_CACHE_MAX_SIZE) {
