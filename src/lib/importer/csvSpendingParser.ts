@@ -29,6 +29,14 @@ export function decodeCsvBuffer(buffer: ArrayBuffer): string {
     return utf8Decoder.decode(bytes.subarray(3));
   }
 
+  // UTF-16 BOM 확인 (엑셀/메모장에서 "유니코드"로 내보낸 CSV/텍스트 명세서)
+  if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
+    return new TextDecoder("utf-16le").decode(bytes);
+  }
+  if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
+    return new TextDecoder("utf-16be").decode(bytes);
+  }
+
   // 1단계: fatal: true 옵션으로 UTF-8 디코딩 시도
   try {
     const strictUtf8Decoder = new TextDecoder("utf-8", { fatal: true });

@@ -511,6 +511,119 @@ describe("excelSpendingParser", () => {
     });
   });
 
+  describe("손상/미지원 바이너리(.xls/.xlsx) 처리 - 혼동되는 헤더 에러 대신 원인 안내", () => {
+    it("OLE2 시그니처(진짜 구형 .xls 또는 암호 걸린 .xlsx)는 두 가능성과 해결 방법을 함께 안내하는 에러를 던진다", async () => {
+      const bytes = new Uint8Array(200);
+      bytes.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+      for (let i = 8; i < bytes.length; i++) bytes[i] = (i * 37) % 256;
+
+      await expect(parseExcelBufferToRows(bytes.buffer as ArrayBuffer)).rejects.toThrow(
+        "암호로 보호된 .xlsx"
+      );
+      await expect(parseExcelBufferToRows(bytes.buffer as ArrayBuffer)).rejects.toThrow(
+        "Excel 97-2003(.xls)"
+      );
+      await expect(parseExcelBufferToRows(bytes.buffer as ArrayBuffer)).rejects.not.toThrow(
+        "컬럼 헤더를 찾을 수 없습니다"
+      );
+
+      const file = new File([bytes], "statement.xls", { type: "application/vnd.ms-excel" });
+      await expect(parseExcelFile(file)).rejects.not.toThrow("컬럼 헤더를 찾을 수 없습니다");
+    });
+
+    it("PDF 바이너리가 확장자만 .xls로 업로드되어도 혼동되는 헤더 에러 대신 손상/미지원 에러를 던진다", async () => {
+      const bytes = new Uint8Array(300);
+      const pdfHeader = new TextEncoder().encode("%PDF-1.4\n");
+      bytes.set(pdfHeader);
+      for (let i = pdfHeader.length; i < bytes.length; i++) bytes[i] = (i * 13) % 256;
+
+      await expect(parseExcelBufferToRows(bytes.buffer as ArrayBuffer)).rejects.toThrow(
+        "손상되었거나 지원하지 않는 형식"
+      );
+    });
+
+    it("PNG 이미지 바이너리가 확장자만 .xlsx로 업로드되어도 혼동되는 헤더 에러 대신 손상/미지원 에러를 던진다", async () => {
+      const bytes = new Uint8Array(300);
+      bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+      for (let i = 8; i < bytes.length; i++) bytes[i] = (i * 53) % 256;
+
+      await expect(parseExcelBufferToRows(bytes.buffer as ArrayBuffer)).rejects.toThrow(
+        "손상되었거나 지원하지 않는 형식"
+      );
+    });
+
+    it("알려진 시그니처가 전혀 없는 순수 랜덤 바이너리도 손상/미지원 에러를 던진다", async () => {
+      const bytes = new Uint8Array(500);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = (i * 97 + 7) % 256;
+
+      await expect(parseExcelBufferToRows(bytes.buffer as ArrayBuffer)).rejects.toThrow(
+        "손상되었거나 지원하지 않는 형식"
+      );
+    });
+
+    it("중간에 잘린(truncated) .xlsx(PKZIP 헤더만 있고 워크시트가 없음)는 여전히 시트를 찾지 못했다는 에러를 던진다", async () => {
+      // PKZIP 로컬 헤더 시그니처만 있고 나머지 구조가 없는 경우 (parseXlsxZipBuffer 분기, 이전 작업에서 이미 수정됨)
+      const bytes = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 0x01, 0x02]);
+      await expect(parseExcelBufferToRows(bytes.buffer as ArrayBuffer)).rejects.toThrow(
+        "시트 데이터를 찾을 수 없습니다"
+      );
+    });
+
+    it("[회귀 고정] 정상 EUC-KR 텍스트 명세서(확장자만 .xls)는 여전히 올바르게 읽힌다", async () => {
+      // "가맹점명,이용금액\n스타벅스,5000"의 EUC-KR 바이트
+      const euckrBytes = new Uint8Array([
+        0xb0, 0xa1, 0xb8, 0xcd, 0xc1, 0xa1, 0xb8, 0xed, 0x2c, // 가맹점명,
+        0xc0, 0xcc, 0xbf, 0xeb, 0xb1, 0xdd, 0xbe, 0xd7, 0x0a, // 이용금액\n
+        0xbd, 0xba, 0xc5, 0xb8, 0xb9, 0xf7, 0xbd, 0xba, 0x2c, 0x35, 0x30, 0x30, 0x30, // 스타벅스,5000
+      ]);
+      const rows = await parseExcelBufferToRows(euckrBytes.buffer as ArrayBuffer);
+      expect(rows).toEqual([
+        ["가맹점명", "이용금액"],
+        ["스타벅스", "5000"],
+      ]);
+    });
+
+    it("[회귀 고정] 정상 UTF-16LE 텍스트 명세서(확장자만 .xls)는 여전히 올바르게 읽힌다", async () => {
+      const text = "가맹점명,이용금액\n이마트,10000";
+      const buf = new ArrayBuffer(2 + text.length * 2);
+      const view = new DataView(buf);
+      view.setUint8(0, 0xff);
+      view.setUint8(1, 0xfe);
+      for (let i = 0; i < text.length; i++) {
+        view.setUint16(2 + i * 2, text.charCodeAt(i), true);
+      }
+
+      const rows = await parseExcelBufferToRows(buf);
+      expect(rows).toEqual([
+        ["가맹점명", "이용금액"],
+        ["이마트", "10000"],
+      ]);
+    });
+
+    it("[회귀 고정] 정상 HTML Table .xls와 XML Spreadsheet 2003 명세서는 여전히 올바르게 읽힌다", async () => {
+      const htmlBuffer = new TextEncoder().encode(
+        "<table><tr><th>가맹점명</th><th>이용금액</th></tr><tr><td>이마트</td><td>9000</td></tr></table>"
+      ).buffer as ArrayBuffer;
+      const htmlRows = await parseExcelBufferToRows(htmlBuffer);
+      expect(htmlRows).toEqual([
+        ["가맹점명", "이용금액"],
+        ["이마트", "9000"],
+      ]);
+
+      const xmlBuffer = new TextEncoder().encode(
+        '<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet><Table>' +
+          "<Row><Cell><Data>가맹점명</Data></Cell><Cell><Data>이용금액</Data></Cell></Row>" +
+          "<Row><Cell><Data>이마트</Data></Cell><Cell><Data>9000</Data></Cell></Row>" +
+          "</Table></Worksheet></Workbook>"
+      ).buffer as ArrayBuffer;
+      const xmlRows = await parseExcelBufferToRows(xmlBuffer);
+      expect(xmlRows).toEqual([
+        ["가맹점명", "이용금액"],
+        ["이마트", "9000"],
+      ]);
+    });
+  });
+
   describe("parseExcelFile 파일 파싱 통합", () => {
     it("HTML table 기반 .xls File 객체를 성공적으로 파싱해야 한다", async () => {
       const htmlContent = `

@@ -509,11 +509,59 @@ async function parseXlsxZipBuffer(buffer: ArrayBuffer): Promise<string[][]> {
 }
 
 /**
+ * OLE2 복합 파일 바이너리 형식(Compound File Binary Format) 시그니처.
+ * 구형 Excel 97-2003(.xls) 바이너리와, 암호로 보호된 .xlsx(OOXML을 OLE2 컨테이너로 감싼 형식)가
+ * 모두 이 시그니처로 시작하며, 바이트만으로는 둘을 확실히 구분할 수 없다.
+ */
+const OLE2_SIGNATURE = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
+
+function isOle2Signature(bytes: Uint8Array): boolean {
+  return (
+    bytes.length >= OLE2_SIGNATURE.length &&
+    OLE2_SIGNATURE.every((b, i) => bytes[i] === b)
+  );
+}
+
+/**
+ * 디코딩된 텍스트가 실제 텍스트가 아니라 바이너리를 잘못 디코딩한 잡음인지 추정합니다.
+ * 제어 문자(탭/개행/캐리지리턴 제외)나 유니코드 치환 문자(U+FFFD)의 비율이 높으면
+ * 바이너리로 간주합니다. 정상적인 한국어 카드 명세서(UTF-8/EUC-KR/UTF-16, XML/HTML/CSV)는
+ * 이런 문자를 사실상 포함하지 않으므로 오탐 위험이 낮습니다.
+ */
+function looksLikeBinaryGarbage(text: string): boolean {
+  const sample = text.slice(0, 4000);
+  if (sample.length === 0) return false;
+
+  let suspiciousCount = 0;
+  for (const ch of sample) {
+    const code = ch.codePointAt(0) ?? 0;
+    const isReplacementChar = code === 0xfffd;
+    const isControlChar = code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d;
+    if (isReplacementChar || isControlChar) {
+      suspiciousCount++;
+    }
+  }
+
+  return suspiciousCount / sample.length > 0.05;
+}
+
+/**
  * PKZIP이 아닌 버퍼를 텍스트로 디코딩해 포맷(XML Spreadsheet 2003 / HTML Table / CSV)을
- * 순서대로 판별하고, 맞는 포맷을 찾으면 그 파서 결과를 반환합니다. 어느 포맷에도 매칭되는
- * 유효 행이 없으면 최종적으로 CSV 폴백 결과를 반환합니다.
+ * 순서대로 판별하고, 맞는 포맷을 찾으면 그 파서 결과를 반환합니다. 어느 포맷에도 매칭되지
+ * 않고 디코딩 결과 자체가 바이너리를 잘못 디코딩한 잡음으로 보이면, 의미 없는 한 칸짜리
+ * CSV 행을 돌려주는 대신 손상/미지원 파일임을 알리는 에러를 던집니다.
  */
 function parseTextBasedExcelBuffer(buffer: ArrayBuffer): string[][] {
+  const bytes = new Uint8Array(buffer);
+
+  if (isOle2Signature(bytes)) {
+    throw new Error(
+      "암호로 보호된 .xlsx 파일이거나 Excel 97-2003(.xls) 바이너리 형식이라 직접 읽을 수 없습니다. " +
+        "바이트만으로는 어느 쪽인지 구분할 수 없으니, 암호가 걸려 있다면 암호를 해제한 뒤 .xlsx로 다시 저장하거나, " +
+        "그렇지 않다면 엑셀에서 열어 CSV(.csv)로 다시 저장한 뒤 업로드해 주세요."
+    );
+  }
+
   const decodedText = decodeCsvBuffer(buffer);
   const trimmed = decodedText.trimStart();
 
@@ -535,6 +583,14 @@ function parseTextBasedExcelBuffer(buffer: ArrayBuffer): string[][] {
   ) {
     const rows = parseHtmlTableXls(decodedText);
     if (rows.length > 0) return rows;
+  }
+
+  // 어떤 포맷으로도 인식되지 않았고, 디코딩 결과가 바이너리 잡음으로 보이면
+  // "컬럼 헤더를 찾을 수 없습니다" 같은 오해 소지 에러 대신 원인을 알리는 에러를 던진다.
+  if (looksLikeBinaryGarbage(decodedText)) {
+    throw new Error(
+      "손상되었거나 지원하지 않는 형식의 파일입니다. 텍스트, HTML, XML 또는 CSV로 내보낸 카드사 명세서를 사용해 주세요."
+    );
   }
 
   // 텍스트/CSV 포맷 폴백

@@ -75,6 +75,32 @@ describe("csvSpendingParser 유틸리티 테스트", () => {
       expect(decoded).toContain("가맹점명");
       expect(decoded).toContain("이용금액");
     });
+
+    it("UTF-16LE BOM(FF FE)이 포함된 바이너리를 올바르게 디코딩해야 한다", () => {
+      const text = "가맹점명,이용금액\n이마트,10000";
+      const buf = new ArrayBuffer(2 + text.length * 2);
+      const view = new DataView(buf);
+      view.setUint8(0, 0xff);
+      view.setUint8(1, 0xfe);
+      for (let i = 0; i < text.length; i++) {
+        view.setUint16(2 + i * 2, text.charCodeAt(i), true);
+      }
+      const decoded = decodeCsvBuffer(buf);
+      expect(decoded).toBe(text);
+    });
+
+    it("UTF-16BE BOM(FE FF)이 포함된 바이너리를 올바르게 디코딩해야 한다", () => {
+      const text = "가맹점명,이용금액\n이마트,10000";
+      const buf = new ArrayBuffer(2 + text.length * 2);
+      const view = new DataView(buf);
+      view.setUint8(0, 0xfe);
+      view.setUint8(1, 0xff);
+      for (let i = 0; i < text.length; i++) {
+        view.setUint16(2 + i * 2, text.charCodeAt(i), false);
+      }
+      const decoded = decodeCsvBuffer(buf);
+      expect(decoded).toBe(text);
+    });
   });
 
   describe("parseCsvRows (RFC 4180)", () => {
