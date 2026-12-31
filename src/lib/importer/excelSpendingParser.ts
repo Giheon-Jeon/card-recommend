@@ -495,6 +495,13 @@ export async function parseExcelBufferToRows(buffer: ArrayBuffer): Promise<strin
     if (sheetContent) {
       return parseSheetXml(decoder.decode(sheetContent), sharedStrings);
     }
+
+    // PKZIP 시그니처는 있지만 워크시트 XML을 찾지 못한 경우: 손상되었거나 .xlsx가 아닌
+    // 다른 zip 파일일 가능성이 높으므로, 바이너리를 텍스트로 잘못 디코딩해 의미 없는
+    // 한 칸짜리 CSV 행으로 흘려보내는 대신 여기서 바로 원인을 알리는 에러를 던진다.
+    throw new Error(
+      "엑셀 파일(.xlsx)에서 시트 데이터를 찾을 수 없습니다. 손상되었거나 지원하지 않는 형식의 파일일 수 있습니다."
+    );
   }
 
   // 2. 텍스트 디코딩 (UTF-8 및 EUC-KR 감지)

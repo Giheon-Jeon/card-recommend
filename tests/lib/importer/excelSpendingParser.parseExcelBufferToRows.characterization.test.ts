@@ -14,19 +14,20 @@ function textToBuffer(text: string): ArrayBuffer {
 }
 
 describe("parseExcelBufferToRows 특성화 테스트 (포맷 판별 경계 케이스)", () => {
-  it("완전히 빈 PKZIP(EOCD만 있는 22바이트, PK\\x05\\x06 시그니처)도 ZIP 경로로 진입해 EOCD 바이트 자체를 한 행으로 반환한다", () => {
+  it("완전히 빈 PKZIP(EOCD만 있는 22바이트, PK\\x05\\x06 시그니처)은 시트를 찾지 못했음을 알리는 에러를 던진다", () => {
     // PK 0x05 0x06은 "스팬 아카이브 없음/EOCD" 시그니처로, 코드의 PKZIP 판별 조건
     // (bytes[2]===0x03||0x05) && (bytes[3]===0x04||0x06)에 걸려 ZIP 경로로 들어간다.
-    // 하지만 로컬 헤더(PK\x03\x04)가 없는 22바이트뿐이라 EOCD 순회 루프에서 엔트리를 하나도 못 찾고,
-    // parseZipEntries가 빈 Map을 반환해 sheetContent를 못 찾고 그대로 함수 하단의 CSV 폴백으로 떨어진다.
-    // 이때 원본 바이트를 그대로 디코딩한 한 줄짜리 "행"이 반환된다 — 올바른 동작인지 확인 필요
-    // (excelSpendingParser.ts:455-526, EOCD만 있는 완전히 빈 zip 입력).
+    // 로컬 헤더(PK\x03\x04)가 없는 22바이트뿐이라 EOCD 순회 루프에서 엔트리를 하나도 못 찾고,
+    // parseZipEntries가 빈 Map을 반환해 sheetContent를 못 찾는다.
+    // [의도적 변경] 과거에는 이 경우 함수 하단의 CSV 폴백으로 떨어져 원본 바이너리를 그대로
+    // 디코딩한 한 칸짜리 "행"을 반환했고, 이는 processExcelRows에서 "컬럼 헤더를 찾을 수
+    // 없습니다"라는 오해 소지가 있는 에러로 이어졌다. PKZIP 시그니처가 있는데 시트를 찾지 못하면
+    // 손상/미지원 파일임이 명확하므로, 이제는 그 사실을 알리는 에러를 즉시 던진다.
     const buf = new Uint8Array(22);
     new DataView(buf.buffer).setUint32(0, 0x06054b50, true);
-    return parseExcelBufferToRows(buf.buffer as ArrayBuffer).then((rows) => {
-      expect(rows).toHaveLength(1);
-      expect(rows[0][0]).toContain("PK");
-    });
+    return expect(parseExcelBufferToRows(buf.buffer as ArrayBuffer)).rejects.toThrow(
+      "시트 데이터를 찾을 수 없습니다"
+    );
   });
 
   it("XML 선언(<?xml) 없이 <Workbook>으로 시작하는 XML Spreadsheet 2003은 trimmed.startsWith 분기를 타지 않고도 포맷으로 인식된다", async () => {

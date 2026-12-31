@@ -600,6 +600,20 @@ describe("excelSpendingParser", () => {
 
       await expect(parseExcelBufferToRows(buffer)).rejects.toThrow("허용 한도");
     }, 30000);
+
+    it("워크시트가 없는 PKZIP(.xlsx)은 '컬럼 헤더를 찾을 수 없습니다' 대신 시트 데이터를 찾지 못했다는 에러를 던져야 한다", async () => {
+      // sharedStrings.xml만 있고 워크시트 xml은 전혀 없는 손상/비정상 .xlsx 컨테이너
+      const buffer = buildZip([
+        { name: "xl/sharedStrings.xml", content: SAMPLE_SHARED_STRINGS_XML, method: 0 },
+      ]);
+
+      await expect(parseExcelBufferToRows(buffer)).rejects.toThrow("시트 데이터를 찾을 수 없습니다");
+
+      const file = new File([buffer], "statement.xlsx", {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      await expect(parseExcelFile(file)).rejects.toThrow("시트 데이터를 찾을 수 없습니다");
+    });
   });
 
   describe("parseSheetXml / parseXmlSpreadsheet2003 손상·빈 셀 경계 케이스", () => {
