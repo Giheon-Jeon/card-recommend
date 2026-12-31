@@ -95,7 +95,7 @@ function readRawCatalog(): any[] {
   return JSON.parse(fs.readFileSync(CATALOG_JSON_PATH, 'utf-8'))
 }
 
-/** 상세 전용 필드(annualFeeText/categoryCaps/sourceUrl)만 담은 가상 모듈 ID. 아직 어디서도 import하지 않습니다(4단계 전까지 준비만). */
+/** 상세 전용 필드(annualFeeText)만 담은 가상 모듈 ID. CardDetailModal/CardComparisonModal이 동적 import로 조회합니다. */
 const CATALOG_DETAIL_VIRTUAL_ID = 'virtual:cards-catalog-detail'
 const RESOLVED_CATALOG_DETAIL_VIRTUAL_ID = '\0' + CATALOG_DETAIL_VIRTUAL_ID
 
@@ -105,13 +105,13 @@ function isNamedCatalogEntry(entry: { name?: string }): boolean {
 }
 
 /**
- * 카드 카탈로그 JSON을 번들에 넣기 전에 줄입니다(수집 시각 제거, 주소 앞부분 생략).
- * 개발·테스트·빌드 모두 같은 모양을 받도록 항상 적용하며, 앱은 loadCatalog에서 다시 펼칩니다.
+ * 카드 카탈로그 JSON을 번들에 넣기 전에 줄이고(수집 시각 제거, 주소 앞부분 생략), 다시
+ * "core"(목록/검색/인덱싱/혜택 계산에 필요한 범위)와 "detail"(상세 화면 전용 annualFeeText)로
+ * 나눕니다. 개발·테스트·빌드 모두 같은 모양을 받도록 항상 적용하며, 앱은 loadCatalog에서
+ * core를 다시 펼치고, 상세 화면은 getCatalogEntryDetail로 detail을 동적 import해 병합합니다.
  *
- * `virtual:cards-catalog-detail`은 상세 전용 필드만 따로 묶어 노출하는 가상 모듈입니다(1단계
- * splitCatalogForBundle 사용). 가상 모듈이라 dev 서버와 빌드가 같은 변환 코드를 타므로
- * "개발·테스트·빌드 모두 같은 모양" 원칙이 그대로 유지됩니다. 아직 어디서도 import하지 않아
- * 실제 번들 크기에는 영향이 없습니다.
+ * `virtual:cards-catalog-detail`은 가상 모듈이라 dev 서버와 빌드가 같은 변환 코드를 타므로
+ * "개발·테스트·빌드 모두 같은 모양" 원칙이 그대로 유지됩니다.
  */
 function compactCatalogPlugin(): Plugin {
   return {
@@ -127,7 +127,8 @@ function compactCatalogPlugin(): Plugin {
     },
     transform(code, id) {
       if (!/[\\/]cards-catalog\.json$/.test(id.split('?')[0])) return null
-      return { code: JSON.stringify(compactCatalog(JSON.parse(code))), map: null }
+      const { core } = splitCatalogForBundle(compactCatalog(JSON.parse(code)))
+      return { code: JSON.stringify(core), map: null }
     },
   }
 }
