@@ -4,6 +4,7 @@ import { BENEFIT_TYPE_LABELS, formatWon, formatRate } from "@/lib/format";
 import { catalogEntryToCard } from "@/lib/catalog/cardConverter";
 import { categories, getCategoryLabel, formatPerformanceStandard } from "@/lib/catalog/loadCatalog";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
+import { useCatalogEntryDetail } from "@/hooks/useCatalogEntryDetail";
 import { analyzeBreakEven, estimateMonthlyBenefitFromCard } from "@/lib/benefits/benefitCalculator";
 import { getExclusionsForCatalogEntry } from "@/lib/catalog/cardExclusionParser";
 import { catalogFetchedAt, formatCatalogDate } from "@/lib/catalog/catalogFreshness";
@@ -51,6 +52,11 @@ export function CardDetailModal({
     setPrevEntry(entry);
     setImgError(false);
   }
+
+  // 연회비 상세 문구(annualFeeText)만 지연 로드되는 상세 청크에서 비동기로 옵니다.
+  // 혜택 금액 계산(parsedCard)에는 쓰지 않는 순수 표시용 텍스트라, 늦게 도착해도
+  // 이미 보여준 금액이 바뀌는 일은 없습니다.
+  const { detail: entryDetail, loading: detailLoading } = useCatalogEntryDetail(entry?.sourceId ?? null);
 
   const parsedCard = entry ? catalogEntryToCard(entry) : null;
   const benefits = parsedCard?.tiers[0]?.benefits ?? [];
@@ -150,11 +156,18 @@ export function CardDetailModal({
                 <p className="mt-0.5 text-[11px] text-ink-subtle">{formatCatalogDate(catalogFetchedAt)} 기준</p>
               )}
             </div>
-            {entry.annualFeeText && (
-              <div className="col-span-2">
+            {detailLoading ? (
+              <div className="col-span-2" data-testid="annual-fee-text-loading">
                 <p className="text-xs text-ink-subtle">연회비 상세</p>
-                <p className="mt-0.5 font-medium text-ink">{entry.annualFeeText}</p>
+                <p className="mt-0.5 text-ink-subtle">불러오는 중…</p>
               </div>
+            ) : (
+              entryDetail?.annualFeeText && (
+                <div className="col-span-2">
+                  <p className="text-xs text-ink-subtle">연회비 상세</p>
+                  <p className="mt-0.5 font-medium text-ink">{entryDetail.annualFeeText}</p>
+                </div>
+              )
             )}
           </div>
 

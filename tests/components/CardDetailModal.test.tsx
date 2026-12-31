@@ -1,7 +1,22 @@
-import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { render, screen, waitFor, waitForElementToBeRemoved } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import { CardDetailModal } from "@/components/CardDetailModal";
 import type { CatalogEntry } from "@/types/catalog";
+import { getCatalogEntryDetail } from "@/lib/catalog/catalogEntryDetail";
+
+vi.mock("@/lib/catalog/catalogEntryDetail", () => ({
+  getCatalogEntryDetail: vi.fn(),
+}));
+
+const mockedGetDetail = vi.mocked(getCatalogEntryDetail);
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
 
 const sampleCreditCard: CatalogEntry = {
   sourceId: 101,
@@ -27,6 +42,11 @@ const sampleCheckCard: CatalogEntry = {
 };
 
 describe("CardDetailModal Component", () => {
+  beforeEach(() => {
+    mockedGetDetail.mockReset();
+    mockedGetDetail.mockResolvedValue({ annualFeeText: sampleCreditCard.annualFeeText });
+  });
+
   it("신용카드에 대해 연간 예상 순혜택 및 연회비 회수 시점 뱃지가 올바르게 렌더링되어야 한다", () => {
     render(
       <CardDetailModal
@@ -103,5 +123,66 @@ describe("CardDetailModal Component", () => {
     expect(screen.getByText("카드 상품 명시 조건")).toBeInTheDocument();
     expect(screen.getByTestId("exclusion-badge-voucher")).toBeInTheDocument();
     expect(screen.getByTestId("exclusion-badge-apartment")).toBeInTheDocument();
+  });
+
+  it("연회비 상세 문구가 도착하기 전에는 '불러오는 중' 표시를, 도착하면 실제 문구를 보여준다", async () => {
+    const d = deferred<{ annualFeeText?: string }>();
+    mockedGetDetail.mockReturnValue(d.promise);
+
+    render(<CardDetailModal entry={sampleCreditCard} onClose={vi.fn()} />);
+
+    expect(screen.getByTestId("annual-fee-text-loading")).toBeInTheDocument();
+    expect(screen.queryByText("국내전용 15,000원 / 해외겸용 18,000원")).not.toBeInTheDocument();
+
+    d.resolve({ annualFeeText: "국내전용 15,000원 / 해외겸용 18,000원" });
+    await waitForElementToBeRemoved(() => screen.queryByTestId("annual-fee-text-loading"));
+    expect(screen.getByText("국내전용 15,000원 / 해외겸용 18,000원")).toBeInTheDocument();
+  });
+
+  it("카드 A를 연 상태에서 바로 카드 B로 바뀌면, 늦게 도착한 A의 상세 문구가 B 화면에 섞이지 않는다", async () => {
+    const forA = deferred<{ annualFeeText?: string }>();
+    const forB = deferred<{ annualFeeText?: string }>();
+    mockedGetDetail.mockImplementation((sourceId: number) =>
+      sourceId === sampleCreditCard.sourceId ? forA.promise : forB.promise,
+    );
+
+    const { rerender } = render(<CardDetailModal entry={sampleCreditCard} onClose={vi.fn()} />);
+    expect(mockedGetDetail).toHaveBeenCalledWith(sampleCreditCard.sourceId);
+
+    // A의 상세가 오기 전에 카드 B(체크카드)로 전환
+    rerender(<CardDetailModal entry={sampleCheckCard} onClose={vi.fn()} />);
+    expect(mockedGetDetail).toHaveBeenCalledWith(sampleCheckCard.sourceId);
+
+    forB.resolve({ annualFeeText: "체크카드 연회비 문구" });
+    await waitFor(() => expect(screen.getByText("체크카드 연회비 문구")).toBeInTheDocument());
+
+    // 뒤늦게 도착한 A의 상세는 지금 화면(B)에 반영되면 안 된다
+    forA.resolve({ annualFeeText: "국내전용 15,000원 / 해외겸용 18,000원" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.queryByText("국내전용 15,000원 / 해외겸용 18,000원")).not.toBeInTheDocument();
+    expect(screen.getByText("체크카드 연회비 문구")).toBeInTheDocument();
+  });
+
+  it("상세 문구 도착 전에 모달이 닫혀도(언마운트) 오류 없이 무시된다", () => {
+    const d = deferred<{ annualFeeText?: string }>();
+    mockedGetDetail.mockReturnValue(d.promise);
+
+    const { unmount } = render(<CardDetailModal entry={sampleCreditCard} onClose={vi.fn()} />);
+    unmount();
+
+    expect(() => d.resolve({ annualFeeText: "뒤늦은 응답" })).not.toThrow();
+  });
+
+  it("상세 조회가 실패해도 모달이 깨지지 않고, 연회비 상세 섹션만 조용히 빠진다", async () => {
+    mockedGetDetail.mockReset();
+    mockedGetDetail.mockRejectedValue(new Error("network error"));
+
+    render(<CardDetailModal entry={sampleCreditCard} onClose={vi.fn()} />);
+
+    await waitForElementToBeRemoved(() => screen.queryByTestId("annual-fee-text-loading"));
+    expect(screen.queryByText("국내전용 15,000원 / 해외겸용 18,000원")).not.toBeInTheDocument();
+    // 모달의 다른 핵심 내용(금액 계산 등)은 그대로 보여야 한다
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(screen.getByText("연간 예상 순혜택")).toBeInTheDocument();
   });
 });
