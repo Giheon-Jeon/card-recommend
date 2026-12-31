@@ -22,6 +22,66 @@ describe("AnimatedNumber", () => {
     rerender(<AnimatedNumber value={34500} format={formatWon} />);
     expect(screen.getByText(formatWon(34500))).toBeInTheDocument();
   });
+
+  it("동작 줄이기 설정에서는 애니메이션 프레임 없이 즉시 최종 값을 표시한다", () => {
+    const spy = vi.spyOn(reducedMotion, "prefersReducedMotion").mockReturnValue(true);
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame");
+    try {
+      const { rerender } = render(<AnimatedNumber value={1000} format={formatWon} />);
+      rerender(<AnimatedNumber value={5000} format={formatWon} />);
+      expect(screen.getByText(formatWon(5000))).toBeInTheDocument();
+      expect(rafSpy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      rafSpy.mockRestore();
+    }
+  });
+
+  it("countFromZero가 false면 0부터 세지 않고 최종 값으로 바로 시작한다", () => {
+    const spy = vi.spyOn(reducedMotion, "prefersReducedMotion").mockReturnValue(false);
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame");
+    try {
+      render(<AnimatedNumber value={7000} format={formatWon} countFromZero={false} />);
+      expect(screen.getByText(formatWon(7000))).toBeInTheDocument();
+      expect(rafSpy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      rafSpy.mockRestore();
+    }
+  });
+
+  it("값이 바뀌면 애니메이션 프레임으로 점차 갱신되고, 끝나면 멈추며 언마운트 시 프레임을 취소한다", () => {
+    const spy = vi.spyOn(reducedMotion, "prefersReducedMotion").mockReturnValue(false);
+    let frameCb: FrameRequestCallback | null = null;
+    const rafSpy = vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      frameCb = cb;
+      return 1;
+    });
+    const cancelSpy = vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+    const nowSpy = vi.spyOn(performance, "now").mockReturnValue(0);
+    try {
+      const { rerender, unmount } = render(<AnimatedNumber value={0} format={formatWon} />);
+      rerender(<AnimatedNumber value={1000} format={formatWon} />);
+      expect(rafSpy).toHaveBeenCalledTimes(1);
+
+      nowSpy.mockReturnValue(300);
+      act(() => frameCb?.(300));
+      expect(rafSpy).toHaveBeenCalledTimes(2);
+
+      nowSpy.mockReturnValue(600);
+      act(() => frameCb?.(600));
+      expect(screen.getByText(formatWon(1000))).toBeInTheDocument();
+      expect(rafSpy).toHaveBeenCalledTimes(2);
+
+      unmount();
+      expect(cancelSpy).toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      rafSpy.mockRestore();
+      cancelSpy.mockRestore();
+      nowSpy.mockRestore();
+    }
+  });
 });
 
 describe("LoadingSkeleton", () => {
