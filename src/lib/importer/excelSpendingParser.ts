@@ -449,66 +449,75 @@ export function detectExcelHeaderMapping(rows: string[][]): ExcelHeaderMapping |
   return null;
 }
 
-/**
- * ArrayBuffer 바이너리를 받아 포맷 감지 후 2차원 행 데이터(string[][])로 변환
- */
-export async function parseExcelBufferToRows(buffer: ArrayBuffer): Promise<string[][]> {
-  const bytes = new Uint8Array(buffer);
-
-  // 1. PKZIP 포맷 검사 (.xlsx OpenXML)
-  if (
+/** 버퍼 맨 앞 4바이트가 PKZIP(.xlsx OpenXML 컨테이너) 로컬/EOCD 시그니처인지 검사 */
+function isPkzipSignature(bytes: Uint8Array): boolean {
+  return (
     bytes.length >= 4 &&
     bytes[0] === 0x50 &&
     bytes[1] === 0x4b &&
     (bytes[2] === 0x03 || bytes[2] === 0x05) &&
     (bytes[3] === 0x04 || bytes[3] === 0x06)
-  ) {
-    const files = await parseZipEntries(buffer);
-    const decoder = new TextDecoder("utf-8");
+  );
+}
 
-    // 공용 문자열 테이블 파싱
-    let sharedStrings: string[] = [];
-    for (const [name, content] of files.entries()) {
-      if (name.endsWith("sharedStrings.xml")) {
-        sharedStrings = parseSharedStringsXml(decoder.decode(content));
-        break;
-      }
+/** zip 엔트리 맵에서 공용 문자열 테이블(sharedStrings.xml)을 찾아 파싱 */
+function findSharedStrings(files: Map<string, Uint8Array>, decoder: TextDecoder): string[] {
+  for (const [name, content] of files.entries()) {
+    if (name.endsWith("sharedStrings.xml")) {
+      return parseSharedStringsXml(decoder.decode(content));
     }
+  }
+  return [];
+}
 
-    // 워크시트 파일 탐색 (sheet1.xml 우선)
-    let sheetContent: Uint8Array | undefined;
-    for (const [name, content] of files.entries()) {
-      if (name.includes("worksheets/sheet1.xml")) {
-        sheetContent = content;
-        break;
-      }
+/** zip 엔트리 맵에서 워크시트 XML을 찾는다 (sheet1.xml 우선, 없으면 다른 번호 시트로 폴백) */
+function findWorksheetContent(files: Map<string, Uint8Array>): Uint8Array | undefined {
+  for (const [name, content] of files.entries()) {
+    if (name.includes("worksheets/sheet1.xml")) {
+      return content;
     }
-    if (!sheetContent) {
-      for (const [name, content] of files.entries()) {
-        if (name.includes("worksheets/sheet") && name.endsWith(".xml")) {
-          sheetContent = content;
-          break;
-        }
-      }
+  }
+  for (const [name, content] of files.entries()) {
+    if (name.includes("worksheets/sheet") && name.endsWith(".xml")) {
+      return content;
     }
+  }
+  return undefined;
+}
 
-    if (sheetContent) {
-      return parseSheetXml(decoder.decode(sheetContent), sharedStrings);
-    }
+/**
+ * PKZIP(.xlsx OpenXML) 컨테이너를 풀어 워크시트를 2차원 행 데이터로 변환합니다.
+ * 워크시트를 찾지 못하면 손상되었거나 지원하지 않는 형식임을 알리는 에러를 던집니다.
+ */
+async function parseXlsxZipBuffer(buffer: ArrayBuffer): Promise<string[][]> {
+  const files = await parseZipEntries(buffer);
+  const decoder = new TextDecoder("utf-8");
 
-    // PKZIP 시그니처는 있지만 워크시트 XML을 찾지 못한 경우: 손상되었거나 .xlsx가 아닌
-    // 다른 zip 파일일 가능성이 높으므로, 바이너리를 텍스트로 잘못 디코딩해 의미 없는
-    // 한 칸짜리 CSV 행으로 흘려보내는 대신 여기서 바로 원인을 알리는 에러를 던진다.
-    throw new Error(
-      "엑셀 파일(.xlsx)에서 시트 데이터를 찾을 수 없습니다. 손상되었거나 지원하지 않는 형식의 파일일 수 있습니다."
-    );
+  const sharedStrings = findSharedStrings(files, decoder);
+  const sheetContent = findWorksheetContent(files);
+
+  if (sheetContent) {
+    return parseSheetXml(decoder.decode(sheetContent), sharedStrings);
   }
 
-  // 2. 텍스트 디코딩 (UTF-8 및 EUC-KR 감지)
+  // PKZIP 시그니처는 있지만 워크시트 XML을 찾지 못한 경우: 손상되었거나 .xlsx가 아닌
+  // 다른 zip 파일일 가능성이 높으므로, 바이너리를 텍스트로 잘못 디코딩해 의미 없는
+  // 한 칸짜리 CSV 행으로 흘려보내는 대신 여기서 바로 원인을 알리는 에러를 던진다.
+  throw new Error(
+    "엑셀 파일(.xlsx)에서 시트 데이터를 찾을 수 없습니다. 손상되었거나 지원하지 않는 형식의 파일일 수 있습니다."
+  );
+}
+
+/**
+ * PKZIP이 아닌 버퍼를 텍스트로 디코딩해 포맷(XML Spreadsheet 2003 / HTML Table / CSV)을
+ * 순서대로 판별하고, 맞는 포맷을 찾으면 그 파서 결과를 반환합니다. 어느 포맷에도 매칭되는
+ * 유효 행이 없으면 최종적으로 CSV 폴백 결과를 반환합니다.
+ */
+function parseTextBasedExcelBuffer(buffer: ArrayBuffer): string[][] {
   const decodedText = decodeCsvBuffer(buffer);
   const trimmed = decodedText.trimStart();
 
-  // 3. XML Spreadsheet 2003 검사
+  // XML Spreadsheet 2003 검사
   if (
     trimmed.startsWith("<?xml") ||
     trimmed.includes("<Workbook") ||
@@ -518,7 +527,7 @@ export async function parseExcelBufferToRows(buffer: ArrayBuffer): Promise<strin
     if (rows.length > 0) return rows;
   }
 
-  // 4. HTML Table 기반 .xls 검사
+  // HTML Table 기반 .xls 검사
   if (
     trimmed.includes("<table") ||
     trimmed.includes("<html") ||
@@ -528,8 +537,21 @@ export async function parseExcelBufferToRows(buffer: ArrayBuffer): Promise<strin
     if (rows.length > 0) return rows;
   }
 
-  // 5. 텍스트/CSV 포맷 폴백
+  // 텍스트/CSV 포맷 폴백
   return parseCsvRows(decodedText);
+}
+
+/**
+ * ArrayBuffer 바이너리를 받아 포맷 감지 후 2차원 행 데이터(string[][])로 변환
+ */
+export async function parseExcelBufferToRows(buffer: ArrayBuffer): Promise<string[][]> {
+  const bytes = new Uint8Array(buffer);
+
+  if (isPkzipSignature(bytes)) {
+    return parseXlsxZipBuffer(buffer);
+  }
+
+  return parseTextBasedExcelBuffer(buffer);
 }
 
 /**
