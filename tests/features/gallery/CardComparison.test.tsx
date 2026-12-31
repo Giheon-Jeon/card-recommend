@@ -1,10 +1,25 @@
-import { render, screen, fireEvent, renderHook, act } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent, renderHook, act, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import type { CatalogEntry } from "@/types/catalog";
 import { useCardComparison } from "@/features/gallery/useCardComparison";
 import { CardComparisonDrawer } from "@/features/gallery/CardComparisonDrawer";
 import { CardComparisonModal } from "@/features/gallery/CardComparisonModal";
 import { ToastProvider } from "@/contexts/ToastContext";
+import { getCatalogEntryDetail } from "@/lib/catalog/catalogEntryDetail";
+
+vi.mock("@/lib/catalog/catalogEntryDetail", () => ({
+  getCatalogEntryDetail: vi.fn(),
+}));
+
+const mockedGetDetail = vi.mocked(getCatalogEntryDetail);
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+}
 
 const mockCard1: CatalogEntry = {
   sourceId: 101,
@@ -233,6 +248,14 @@ describe("CardComparisonDrawer Component", () => {
 });
 
 describe("CardComparisonModal Component", () => {
+  beforeEach(() => {
+    mockedGetDetail.mockReset();
+    mockedGetDetail.mockImplementation(async (sourceId: number) => {
+      const card = [mockCard1, mockCard2, mockCard3, mockCard4].find((c) => c.sourceId === sourceId);
+      return { annualFeeText: card?.annualFeeText };
+    });
+  });
+
   it("isOpen=false이면 아무것도 렌더링하지 않아야 한다", () => {
     const { container } = render(
       <CardComparisonModal
@@ -402,6 +425,71 @@ describe("CardComparisonModal Component", () => {
     expect(
       screen.getByText(/본 비교표는 공식 상품공시실 기준 정보를 바탕으로 작성되었습니다/),
     ).toBeInTheDocument();
+  });
+
+  it("비교 모달에 3장을 올리면 카드별로 상세를 각각 조회하고, 각자의 연회비 문구가 섞이지 않고 채워진다", async () => {
+    const forCard1 = deferred<{ annualFeeText?: string }>();
+    const forCard2 = deferred<{ annualFeeText?: string }>();
+    const forCard3 = deferred<{ annualFeeText?: string }>();
+    mockedGetDetail.mockImplementation((sourceId: number) => {
+      if (sourceId === mockCard1.sourceId) return forCard1.promise;
+      if (sourceId === mockCard2.sourceId) return forCard2.promise;
+      return forCard3.promise;
+    });
+
+    render(
+      <CardComparisonModal
+        isOpen={true}
+        cards={[mockCard1, mockCard2, mockCard3]}
+        onClose={vi.fn()}
+      />,
+    );
+
+    expect(mockedGetDetail).toHaveBeenCalledWith(mockCard1.sourceId);
+    expect(mockedGetDetail).toHaveBeenCalledWith(mockCard2.sourceId);
+    expect(mockedGetDetail).toHaveBeenCalledWith(mockCard3.sourceId);
+
+    // 응답이 들어오는 순서가 요청 순서와 달라도(2 -> 1) 각 카드 칸에 맞게 채워져야 한다
+    forCard2.resolve({ annualFeeText: mockCard2.annualFeeText });
+    await waitFor(() => expect(screen.getByText(mockCard2.annualFeeText!)).toBeInTheDocument());
+
+    forCard1.resolve({ annualFeeText: mockCard1.annualFeeText });
+    await waitFor(() => expect(screen.getByText(mockCard1.annualFeeText!)).toBeInTheDocument());
+
+    forCard3.resolve({ annualFeeText: mockCard3.annualFeeText });
+    await waitFor(() => expect(screen.getByText(mockCard3.annualFeeText!)).toBeInTheDocument());
+  });
+
+  it("카드를 제외해 비교 목록이 바뀌어도 늦게 도착한 이전 카드의 상세가 화면에 나타나지 않는다", async () => {
+    const forCard1 = deferred<{ annualFeeText?: string }>();
+    mockedGetDetail.mockImplementation((sourceId: number) =>
+      sourceId === mockCard1.sourceId ? forCard1.promise : Promise.resolve({ annualFeeText: mockCard2.annualFeeText }),
+    );
+
+    const { rerender } = render(
+      <CardComparisonModal isOpen={true} cards={[mockCard1, mockCard2]} onClose={vi.fn()} />,
+    );
+
+    // mockCard1을 비교에서 제외(언마운트)한 뒤에야 상세 응답이 도착
+    rerender(<CardComparisonModal isOpen={true} cards={[mockCard2]} onClose={vi.fn()} />);
+    forCard1.resolve({ annualFeeText: mockCard1.annualFeeText });
+
+    await waitFor(() => expect(screen.getByText(mockCard2.annualFeeText!)).toBeInTheDocument());
+    expect(screen.queryByText(mockCard1.annualFeeText!)).not.toBeInTheDocument();
+  });
+
+  it("상세 조회가 실패한 카드는 '불러오는 중' 표시만 사라지고 나머지 비교표는 그대로 보인다", async () => {
+    mockedGetDetail.mockImplementation((sourceId: number) =>
+      sourceId === mockCard1.sourceId
+        ? Promise.reject(new Error("network error"))
+        : Promise.resolve({ annualFeeText: mockCard2.annualFeeText }),
+    );
+
+    render(<CardComparisonModal isOpen={true} cards={[mockCard1, mockCard2]} onClose={vi.fn()} />);
+
+    await waitFor(() => expect(screen.getByText(mockCard2.annualFeeText!)).toBeInTheDocument());
+    expect(screen.queryByText("불러오는 중…")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "관심 카드 혜택 및 연회비 비교" })).toBeInTheDocument();
   });
 });
 

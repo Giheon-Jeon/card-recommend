@@ -6,6 +6,7 @@ import type { CatalogEntry } from "@/types/catalog";
 import { BENEFIT_TYPE_LABELS, formatWon, formatRate } from "@/lib/format";
 import { categories, formatPerformanceStandard } from "@/lib/catalog/loadCatalog";
 import { useModalBehavior } from "@/hooks/useModalBehavior";
+import { useCatalogEntryDetail } from "@/hooks/useCatalogEntryDetail";
 import type { BreakEvenAnalysis } from "@/lib/benefits/benefitCalculator";
 import { analyzeComparison } from "@/features/gallery/comparisonAnalysis";
 import { SectionRow, SpecRow } from "@/features/gallery/ComparisonTableRows";
@@ -44,6 +45,18 @@ function CardImageCell({ card }: { card: CatalogEntry }) {
 
 function printComparison() {
   if (typeof window.print === "function") window.print();
+}
+
+/**
+ * 연회비 상세 문구(annualFeeText)는 상세 청크에서 카드별로 비동기 조회합니다.
+ * 혜택 금액 계산에는 쓰지 않는 순수 표시용 텍스트라 늦게 도착해도 이미 보여준
+ * 순혜택·BEP 숫자가 바뀌지 않습니다. 로딩 중에는 자리만 비워 레이아웃이 튀지 않게 합니다.
+ */
+function AnnualFeeTextLine({ sourceId }: { sourceId: number }) {
+  const { detail, loading } = useCatalogEntryDetail(sourceId);
+  if (loading) return <p className="mt-1 text-xs text-ink-subtle">불러오는 중…</p>;
+  if (!detail?.annualFeeText) return null;
+  return <p className="mt-1 text-xs text-ink-subtle">{detail.annualFeeText}</p>;
 }
 
 /** 연회비 회수 시점 배지 색: 즉시 회수 > 1개월 안 > 회수 가능 > 회수 불가 */
@@ -214,7 +227,7 @@ export function CardComparisonModal({
                     <span className="text-base font-bold text-ink">
                       {card.annualFee !== undefined ? formatWon(card.annualFee) : "정보 없음"}
                     </span>
-                    {card.annualFeeText && <p className="mt-1 text-xs text-ink-subtle">{card.annualFeeText}</p>}
+                    <AnnualFeeTextLine sourceId={card.sourceId} />
                   </>
                 )}
               </SpecRow>
