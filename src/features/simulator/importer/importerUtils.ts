@@ -1,4 +1,5 @@
 import type { ChangeEvent } from "react";
+import { getFileExtension } from "@/lib/importer/fileExtension";
 
 /** 예외에서 사용자에게 보여 줄 메시지를 꺼냅니다. 메시지가 없으면 fallback을 씁니다. */
 export function toErrorMessage(err: unknown, fallback: string): string {
@@ -7,7 +8,7 @@ export function toErrorMessage(err: unknown, fallback: string): string {
 
 /** 확장자로 엑셀(.xlsx/.xls) 파일인지 판별합니다. 아니면 CSV로 처리합니다. */
 export function isExcelFile(file: File): boolean {
-  const ext = file.name.substring(file.name.lastIndexOf(".")).toLowerCase();
+  const ext = getFileExtension(file.name);
   return ext === ".xlsx" || ext === ".xls";
 }
 
