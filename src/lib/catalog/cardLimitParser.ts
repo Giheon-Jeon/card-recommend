@@ -222,17 +222,12 @@ export function matchBenefitCategories(benefit: CardApiBenefit): string[] {
     .map(([category]) => category);
 }
 
-/** API 응답을 카탈로그 필드로 바꿉니다. */
-export function extractCardLimits(detail: CardApiDetail): CardLimitFields {
-  const fields: CardLimitFields = {};
-  if (detail.is_discon) fields.discontinued = true;
-
-  const allBenefits = detail.key_benefit ?? [];
-  // 유의사항은 특정 혜택 설명이 아니므로 혜택별 한도에서는 빼지만, 카드 전체 통합 한도는 주로 여기에 적혀 있습니다.
-  const benefits = allBenefits.filter((b) => !/유의사항/.test(b.title ?? ""));
-
-  // 카드 전체 통합 한도 구간
-  // 혜택마다 같은 통합 한도 표를 반복해 적는 경우가 많아, 가장 여러 번 나온 표(같으면 구간이 많은 표)를 씁니다.
+/**
+ * 카드 전체 통합 한도 구간을 투표로 선택합니다.
+ * 혜택마다 같은 통합 한도 표를 반복해 적는 경우가 많아, 가장 여러 번 나온 표(같으면 구간이 많은 표)를 씁니다.
+ * base(기본 실적 기준)가 표의 첫 구간보다 낮으면, 첫 구간과 같은 한도로 그 앞에 구간을 추가합니다.
+ */
+function selectIntegratedTiers(allBenefits: CardApiBenefit[], base: number | null): SpendTier[] {
   const tierSets = new Map<string, { tiers: SpendTier[]; count: number }>();
   for (const b of allBenefits) {
     const parsed = parseIntegratedTiers(htmlToText(b.info));
@@ -244,18 +239,20 @@ export function extractCardLimits(detail: CardApiDetail): CardLimitFields {
   let tiers: SpendTier[] =
     [...tierSets.values()].sort((a, b) => b.count - a.count || b.tiers.length - a.tiers.length)[0]?.tiers ?? [];
 
-  const base = typeof detail.pre_month_money === "number" && detail.pre_month_money >= 0 ? detail.pre_month_money : null;
   if (base !== null && tiers.length > 0 && tiers[0].minSpend > base) {
     // 통합 한도 표보다 낮은 기본 실적 구간(조건 없음 포함)이 있으면 앞에 둡니다.
     // 실적이 늘었는데 혜택이 줄지 않도록 첫 표의 한도를 그대로 씁니다.
     tiers.unshift({ minSpend: base, monthlyCap: tiers[0].monthlyCap });
   }
   if (tiers.length === 0 && base !== null && base > 0) tiers = [{ minSpend: base }];
-  if (tiers.length > 0) fields.spendTiers = tiers;
+  return tiers;
+}
 
-  if (tiers.length > 0 || base === 0) fields.performanceStandard = describeSpendTiers(tiers);
-
-  // 혜택별 월 한도
+/**
+ * 유의사항을 뺀 혜택들의 설명에서 혜택별 월 한도를 읽어 카테고리별로 집계합니다.
+ * 여러 혜택이 같은 카테고리에 걸리면 가장 큰 한도를 씁니다.
+ */
+function aggregateCategoryCaps(benefits: CardApiBenefit[]): Record<string, number> {
   const categoryCaps: Record<string, number> = {};
   for (const b of benefits) {
     const cap = parseBenefitMonthlyCap(htmlToText(b.info));
@@ -264,6 +261,24 @@ export function extractCardLimits(detail: CardApiDetail): CardLimitFields {
       categoryCaps[category] = Math.max(categoryCaps[category] ?? 0, cap);
     }
   }
+  return categoryCaps;
+}
+
+/** API 응답을 카탈로그 필드로 바꿉니다. */
+export function extractCardLimits(detail: CardApiDetail): CardLimitFields {
+  const fields: CardLimitFields = {};
+  if (detail.is_discon) fields.discontinued = true;
+
+  const allBenefits = detail.key_benefit ?? [];
+  // 유의사항은 특정 혜택 설명이 아니므로 혜택별 한도에서는 빼지만, 카드 전체 통합 한도는 주로 여기에 적혀 있습니다.
+  const benefits = allBenefits.filter((b) => !/유의사항/.test(b.title ?? ""));
+
+  const base = typeof detail.pre_month_money === "number" && detail.pre_month_money >= 0 ? detail.pre_month_money : null;
+  const tiers = selectIntegratedTiers(allBenefits, base);
+  if (tiers.length > 0) fields.spendTiers = tiers;
+  if (tiers.length > 0 || base === 0) fields.performanceStandard = describeSpendTiers(tiers);
+
+  const categoryCaps = aggregateCategoryCaps(benefits);
   if (Object.keys(categoryCaps).length > 0) fields.categoryCaps = categoryCaps;
 
   return fields;
