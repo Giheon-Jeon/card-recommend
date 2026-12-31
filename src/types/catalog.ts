@@ -18,10 +18,15 @@ export interface CatalogEntry {
 }
 
 /**
- * 상세 화면(모달·비교·시뮬레이터)에서만 쓰고 목록/검색/인덱싱에는 쓰이지 않는 필드.
- * 번들 분할 설계(card-recommend-catalog-chunk-plan.md 1단계)의 "상세 전용" 경계.
+ * 상세 화면(모달·비교)에서만 쓰고 목록/검색/인덱싱·혜택 금액 계산에는 쓰이지 않아
+ * 비동기 지연 로드로 분리한 필드. 번들 분할 설계(card-recommend-catalog-chunk-plan.md 1단계)는
+ * annualFeeText·categoryCaps·sourceUrl 세 필드를 후보로 들었지만, 실제 4단계(비동기 병합)
+ * 구현 시 categoryCaps는 혜택 금액 계산(cardConverter의 capPerMonth → benefitCalculator)에
+ * 쓰여 시뮬레이터·내 카드·추천 전반에 영향을 주고, sourceUrl은 compaction 단계에서 이미
+ * 거의 모든 카드가 기본 규칙값으로 제거되어(현재 1,562장 중 예외 0장) 분리해도 절감이
+ * 없어 둘 다 core에 남겼다. annualFeeText만 순수 표시용 텍스트라 분리 대상이다.
  */
-export type CatalogEntryDetailFields = Pick<CatalogEntry, "annualFeeText" | "categoryCaps" | "sourceUrl">;
+export type CatalogEntryDetailFields = Pick<CatalogEntry, "annualFeeText">;
 
 /** 상세 전용 필드를 뺀 나머지(목록/검색/인덱싱에 필요한 범위). */
 export type CatalogEntryCore = Omit<CatalogEntry, keyof CatalogEntryDetailFields>;

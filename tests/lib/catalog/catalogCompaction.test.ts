@@ -71,17 +71,26 @@ describe("splitCatalogForBundle", () => {
     expect(merged.map(strip)).toEqual(compact.map(strip));
   });
 
-  it("core에는 상세 전용 필드(annualFeeText, categoryCaps, sourceUrl)가 없다", () => {
+  it("core에는 상세 전용 필드(annualFeeText)가 없다", () => {
     for (const entry of core) {
       expect(entry).not.toHaveProperty("annualFeeText");
-      expect(entry).not.toHaveProperty("categoryCaps");
-      expect(entry).not.toHaveProperty("sourceUrl");
     }
   });
 
-  it("detail은 sourceId별로 조회 가능하다", () => {
+  // categoryCaps는 혜택 금액 계산(cardConverter capPerMonth → benefitCalculator)에 쓰여
+  // 비동기로 미루면 시뮬레이터·추천 결과가 로딩 전후로 달라질 위험이 크다. sourceUrl은
+  // compaction 단계에서 이미 거의 모든 카드가 기본 규칙값으로 제거되어 분리해도 절감이
+  // 없다. 둘 다 의도적으로 core에 남겨둔다(card-recommend-catalog-chunk-plan.md 4단계).
+  it("categoryCaps는 혜택 계산에 쓰이므로 core에 그대로 남는다", () => {
     const withCaps = compact.find((e) => e.categoryCaps && Object.keys(e.categoryCaps).length > 0);
     expect(withCaps).toBeDefined();
-    expect(detail[withCaps!.sourceId]?.categoryCaps).toEqual(withCaps!.categoryCaps);
+    const coreEntry = core.find((e) => e.sourceId === withCaps!.sourceId);
+    expect(coreEntry?.categoryCaps).toEqual(withCaps!.categoryCaps);
+  });
+
+  it("detail은 sourceId별로 annualFeeText를 조회 가능하다", () => {
+    const withText = compact.find((e) => e.annualFeeText);
+    expect(withText).toBeDefined();
+    expect(detail[withText!.sourceId]?.annualFeeText).toEqual(withText!.annualFeeText);
   });
 });

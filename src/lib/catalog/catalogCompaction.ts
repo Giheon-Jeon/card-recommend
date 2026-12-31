@@ -52,14 +52,14 @@ export function compactCatalog(entries: RawCatalogEntry[]): CompactCatalogEntry[
   return entries.map(compactCatalogEntry);
 }
 
-/** 상세 전용 필드만 뺀 줄인 카드 항목(목록/검색/인덱싱에 필요한 범위). */
+/** 상세 전용 필드(annualFeeText)만 뺀 줄인 카드 항목(목록/검색/인덱싱/혜택 계산에 필요한 범위). */
 export type CompactCatalogEntryCore = Omit<CompactCatalogEntry, keyof CatalogEntryDetailFields>;
 
 /**
- * 줄인 카탈로그를 "core"(목록/검색/인덱싱용, 상세 전용 필드 제외)와
- * "detail"(sourceId로 찾는 상세 전용 필드 모음)로 나눕니다.
- * 아직 어디서도 소비하지 않는 준비 단계 함수입니다(card-recommend-catalog-chunk-plan.md 1단계) —
- * 4단계(상세 필드 비동기 병합)가 실제로 소비 지점을 전환하기 전까지는 번들 크기에 영향이 없습니다.
+ * 줄인 카탈로그를 "core"(첫 화면에 즉시 실리는 목록/검색/인덱싱/혜택 금액 계산용)와
+ * "detail"(상세·비교 화면을 열 때만 sourceId로 조회하는 annualFeeText 모음)로 나눕니다.
+ * vite.config.ts의 compactCatalogPlugin이 core를 cards-catalog.json 자리에,
+ * detail을 virtual:cards-catalog-detail 가상 모듈로 각각 내보냅니다.
  */
 export function splitCatalogForBundle(entries: CompactCatalogEntry[]): {
   core: CompactCatalogEntryCore[];
@@ -67,9 +67,9 @@ export function splitCatalogForBundle(entries: CompactCatalogEntry[]): {
 } {
   const core: CompactCatalogEntryCore[] = [];
   const detail: Record<number, Partial<CatalogEntryDetailFields>> = {};
-  for (const { annualFeeText, categoryCaps, sourceUrl, ...rest } of entries) {
+  for (const { annualFeeText, ...rest } of entries) {
     core.push(rest);
-    detail[rest.sourceId] = { annualFeeText, categoryCaps, sourceUrl };
+    detail[rest.sourceId] = { annualFeeText };
   }
   return { core, detail };
 }
