@@ -4,6 +4,8 @@
  * 파일 선택 직후 필요한 검사만 이 작은 모듈로 분리했습니다.
  */
 
+import { getFileExtension } from "@/lib/importer/fileExtension";
+
 /**
  * 업로드 허용 최대 CSV 파일 크기 (5MB) 및 지원 파일 형식 정의
  */
@@ -25,8 +27,7 @@ export function validateCsvFile(file: File): CsvValidationResult {
     };
   }
 
-  const fileName = file.name.toLowerCase();
-  const fileExt = fileName.substring(fileName.lastIndexOf("."));
+  const fileExt = getFileExtension(file.name);
   const isCsvExt = fileExt === ".csv" || fileExt === ".txt";
   const isCsvMime = !file.type || file.type.includes("csv") || file.type.includes("text") || file.type === "application/vnd.ms-excel";
 
@@ -58,8 +59,7 @@ export function validateExcelFile(file: File): ExcelValidationResult {
     };
   }
 
-  const fileName = file.name.toLowerCase();
-  const fileExt = fileName.substring(fileName.lastIndexOf("."));
+  const fileExt = getFileExtension(file.name);
   const isExcelExt = fileExt === ".xlsx" || fileExt === ".xls";
   const isExcelMime =
     !file.type ||

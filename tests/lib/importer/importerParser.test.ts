@@ -398,4 +398,27 @@ describe("validateImageFile", () => {
     expect(result.isValid).toBe(false);
     expect(result.error).toContain("최대 5MB");
   });
+
+  it("점이 없는 파일명(예: 'jpg')은 확장자가 아니라 전체 파일명이므로 MIME이 허용되지 않으면 차단한다", () => {
+    const file = new File(["dummy"], "jpg", { type: "application/octet-stream" });
+    const result = validateImageFile(file);
+    expect(result.isValid).toBe(false);
+    expect(result.error).toContain("지원하지 않는 이미지 형식");
+  });
+
+  it("점으로 끝나는 파일명(예: 'receipt.')은 확장자 없음으로 취급해 MIME이 허용되지 않으면 차단한다", () => {
+    const file = new File(["dummy"], "receipt.", { type: "application/octet-stream" });
+    const result = validateImageFile(file);
+    expect(result.isValid).toBe(false);
+  });
+
+  it("대문자 확장자(.JPG)는 소문자로 정규화되어 통과한다", () => {
+    const file = new File(["dummy"], "RECEIPT.JPG", { type: "" });
+    expect(validateImageFile(file).isValid).toBe(true);
+  });
+
+  it("이중 확장자(.tar.jpg)는 마지막 확장자 기준으로 판단한다", () => {
+    const file = new File(["dummy"], "archive.tar.jpg", { type: "" });
+    expect(validateImageFile(file).isValid).toBe(true);
+  });
 });

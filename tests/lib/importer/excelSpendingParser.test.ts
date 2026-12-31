@@ -175,6 +175,17 @@ describe("excelSpendingParser", () => {
       expect(result.isValid).toBe(false);
       expect(result.error).toContain("올바른 엑셀 형식");
     });
+
+    it("점이 없는 파일명(예: 'xls')은 확장자가 아니므로 MIME이 허용되지 않으면 거부해야 한다", () => {
+      const file = new File(["dummy"], "xls", { type: "application/octet-stream" });
+      const result = validateExcelFile(file);
+      expect(result.isValid).toBe(false);
+    });
+
+    it("대문자 확장자(.XLSX)는 소문자로 정규화되어 통과해야 한다", () => {
+      const file = new File(["dummy"], "STATEMENT.XLSX", { type: "" });
+      expect(validateExcelFile(file).isValid).toBe(true);
+    });
   });
 
   describe("유틸리티 함수", () => {

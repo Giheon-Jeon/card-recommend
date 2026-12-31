@@ -33,6 +33,17 @@ describe("csvSpendingParser 유틸리티 테스트", () => {
       expect(result.isValid).toBe(false);
       expect(result.error).toContain("올바른 CSV 형식");
     });
+
+    it("점이 없는 파일명(예: 'csv')은 확장자가 아니므로 MIME이 허용되지 않으면 거부해야 한다", () => {
+      const file = new File(["test"], "csv", { type: "application/octet-stream" });
+      const result = validateCsvFile(file);
+      expect(result.isValid).toBe(false);
+    });
+
+    it("대문자 확장자(.CSV)는 소문자로 정규화되어 통과해야 한다", () => {
+      const file = new File(["test"], "SPENDING.CSV", { type: "" });
+      expect(validateCsvFile(file).isValid).toBe(true);
+    });
   });
 
   describe("decodeCsvBuffer (UTF-8 & EUC-KR)", () => {

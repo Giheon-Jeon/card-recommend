@@ -8,6 +8,7 @@ import {
   getStoredMerchantRules,
   type CustomMerchantRule,
 } from "@/lib/importer/merchantRules";
+import { getFileExtension } from "@/lib/importer/fileExtension";
 
 export type { ParsedSpendingItem };
 // 하위 호환: 기존 import 경로(@/lib/importerParser) 유지
@@ -262,7 +263,7 @@ export function validateImageFile(file: File, maxSizeBytes: number = MAX_IMAGE_F
     };
   }
 
-  const fileExt = "." + (file.name.split(".").pop() || "").toLowerCase();
+  const fileExt = getFileExtension(file.name);
   const isMimeAllowed = ALLOWED_IMAGE_MIME_TYPES.includes(file.type as (typeof ALLOWED_IMAGE_MIME_TYPES)[number]);
   const isExtAllowed = ALLOWED_IMAGE_EXTENSIONS.includes(fileExt as (typeof ALLOWED_IMAGE_EXTENSIONS)[number]);
 
