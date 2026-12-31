@@ -364,4 +364,22 @@ describe("혜택 문구 해석 범위", () => {
     expect(benefitsOf("EDIYA 30% 할인").find((b) => b.category === "cafe")?.merchants).toEqual(["이디야"]);
     expect(benefitsOf("KFC 10% 할인").find((b) => b.category === "dining")?.merchants).toEqual(["KFC"]);
   });
+
+  // 카탈로그 청크 분할(4단계): annualFeeText는 비동기 상세 청크로 뺐지만 categoryCaps는
+  // 혜택 금액 계산(capPerMonth)에 쓰여 core에 그대로 남겼다. catalogCards(core)가 이미
+  // categoryCaps를 가지고 있어, catalogEntryToCard는 await 없이 한 번의 동기 호출로 월
+  // 한도를 정확히 계산해야 한다 — 로딩 전/후로 시뮬레이터·추천 금액이 바뀌는 일이 없어야 한다.
+  it("categoryCaps는 catalogCards(core)에서 비동기 로드 없이 바로 capPerMonth에 반영된다", () => {
+    const entryWithCaps = catalogCards.find((c) => c.categoryCaps && Object.keys(c.categoryCaps).length > 0);
+    expect(entryWithCaps).toBeDefined();
+    // 비동기 상세 필드(annualFeeText)는 core에서 빠져 있어야 한다.
+    expect(entryWithCaps).not.toHaveProperty("annualFeeText");
+
+    const card = catalogEntryToCard(entryWithCaps!);
+    const cappedCategory = Object.keys(entryWithCaps!.categoryCaps!)[0];
+    const benefit = card.tiers[0].benefits.find((b) => b.category === cappedCategory);
+    if (benefit) {
+      expect(benefit.capPerMonth).toBe(entryWithCaps!.categoryCaps![cappedCategory]);
+    }
+  });
 });
