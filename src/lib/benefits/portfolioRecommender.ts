@@ -66,32 +66,28 @@ export function getCardBestBenefit(
   return { rate: bestRate, capPerMonth: bestCap };
 }
 
+/** 카테고리 하나에 대해 어떤 카드가 유리한지 평가한 결과 */
+interface CategoryDecision {
+  category: CategoryId;
+  spend: number;
+  bestCard: Card;
+  bestRate: number;
+  diff: number;
+  candidateCards: Card[];
+}
+
 /**
- * 주어진 카드 조합에 대해 카테고리별 담당 카드를 최적으로 배분하고 포트폴리오 혜택을 계산합니다.
+ * 각 카테고리별로 가장 유리한 카드와 2순위 카드의 혜택 차이를 계산합니다.
+ * 반환 목록은 혜택 격차가 큰 카테고리(특화 카테고리) 우선으로 정렬됩니다.
  */
-export function evaluateCombination(
+function rankCategoryCandidates(
   cards: Card[],
-  spending: SpendingProfile,
-  singleBestNetBenefit = 0,
+  activeEntries: Array<[CategoryId, number]>,
+  maxQualifyingByCard: Map<string, number>,
   ratesLookup?: Map<string, Record<string, { rate: number; capPerMonth?: number }>>,
   merchantSpending?: MerchantSpending,
-): PortfolioRecommendation | null {
-  const activeEntries = Object.entries(spending).filter(([, amount]) => (amount || 0) > 0);
-  if (activeEntries.length === 0 || cards.length < 2) {
-    return null;
-  }
-
-  // 각 카테고리별로 가장 유리한 카드와 2순위 카드의 혜택 차이를 계산
-  const categoryDecisions: Array<{
-    category: CategoryId;
-    spend: number;
-    bestCard: Card;
-    bestRate: number;
-    diff: number;
-    candidateCards: Card[];
-  }> = [];
-
-  const maxQualifyingByCard = buildMaxQualifyingMap(cards, spending);
+): CategoryDecision[] {
+  const categoryDecisions: CategoryDecision[] = [];
 
   for (const [category, spend] of activeEntries) {
     const ratedCards = cards
@@ -107,8 +103,9 @@ export function evaluateCombination(
       })
       .sort((a, b) => b.rate - a.rate);
 
+    // 호출부(evaluateCombination)가 cards.length >= 2를 보장하므로 ratedCards도 항상 2개 이상입니다.
     const best = ratedCards[0];
-    const second = ratedCards[1] ?? { rate: 0 };
+    const second = ratedCards[1];
     const diff = best.rate - second.rate;
 
     const tiedCards = ratedCards
@@ -127,41 +124,74 @@ export function evaluateCombination(
 
   // 혜택 격차가 큰 카테고리(특화 카테고리) 우선 배분
   categoryDecisions.sort((a, b) => b.diff - a.diff);
+  return categoryDecisions;
+}
 
+/**
+ * 동률이거나 일반 가맹점인 카테고리에서, 최소 실적 달성이 더 시급한 카드를 고릅니다.
+ * (실적 미달 폭이 같으면 지금까지 덜 배정된 카드를 우선합니다)
+ */
+function pickByShortfallPriority(candidates: Card[], currentSpendPerCard: Map<string, number>): Card {
+  return candidates.reduce((prev, curr) => {
+    const prevMin = prev.tiers[0]?.minSpend ?? 0;
+    const currMin = curr.tiers[0]?.minSpend ?? 0;
+    // prev/curr는 호출부에서 cards를 통해서만 나오고 currentSpendPerCard는 cards 전체로 초기화되므로 값은 항상 존재합니다.
+    // Map.get()의 반환 타입이 V | undefined로 고정돼 있어 타입 체크를 위해 기본값은 남겨둡니다.
+    const prevCurrent = currentSpendPerCard.get(prev.id) ?? 0;
+    const currCurrent = currentSpendPerCard.get(curr.id) ?? 0;
+
+    const prevShortfall = Math.max(0, prevMin - prevCurrent);
+    const currShortfall = Math.max(0, currMin - currCurrent);
+
+    if (currShortfall !== prevShortfall) {
+      return currShortfall > prevShortfall ? curr : prev;
+    }
+    return prevCurrent <= currCurrent ? prev : curr;
+  });
+}
+
+/**
+ * 카테고리 배분 순서(특화 카테고리 우선)대로 카드를 하나씩 정하여 결제 계획을 만듭니다.
+ */
+function allocateCategoriesToCards(cards: Card[], categoryDecisions: CategoryDecision[]): PlannedAssignment[] {
   const currentSpendPerCard = new Map<string, number>();
   cards.forEach((c) => currentSpendPerCard.set(c.id, 0));
 
   const plan: PlannedAssignment[] = [];
 
   for (const decision of categoryDecisions) {
-    let chosenCard: Card;
+    const chosenCard =
+      decision.diff > 0.001
+        ? decision.bestCard // 뚜렷한 특화 카드가 있는 경우 해당 카드 배정
+        : pickByShortfallPriority(decision.candidateCards, currentSpendPerCard);
 
-    if (decision.diff > 0.001) {
-      // 뚜렷한 특화 카드가 있는 경우 해당 카드 배정
-      chosenCard = decision.bestCard;
-    } else {
-      // 동률이거나 일반 가맹점인 경우: 최소 실적 달성이 더 시급한 카드에 우선 배분
-      const candidates = decision.candidateCards;
-      chosenCard = candidates.reduce((prev, curr) => {
-        const prevMin = prev.tiers[0]?.minSpend ?? 0;
-        const currMin = curr.tiers[0]?.minSpend ?? 0;
-        const prevCurrent = currentSpendPerCard.get(prev.id) ?? 0;
-        const currCurrent = currentSpendPerCard.get(curr.id) ?? 0;
-
-        const prevShortfall = Math.max(0, prevMin - prevCurrent);
-        const currShortfall = Math.max(0, currMin - currCurrent);
-
-        if (currShortfall !== prevShortfall) {
-          return currShortfall > prevShortfall ? curr : prev;
-        }
-        return prevCurrent <= currCurrent ? prev : curr;
-      });
-    }
-
+    // chosenCard는 cards에서만 나오므로 항상 존재하지만, pickByShortfallPriority와 같은 이유로 기본값은 유지합니다.
     const prevTotal = currentSpendPerCard.get(chosenCard.id) ?? 0;
     currentSpendPerCard.set(chosenCard.id, prevTotal + decision.spend);
     plan.push({ category: decision.category, spend: decision.spend, card: chosenCard });
   }
+
+  return plan;
+}
+
+/**
+ * 주어진 카드 조합에 대해 카테고리별 담당 카드를 최적으로 배분하고 포트폴리오 혜택을 계산합니다.
+ */
+export function evaluateCombination(
+  cards: Card[],
+  spending: SpendingProfile,
+  singleBestNetBenefit = 0,
+  ratesLookup?: Map<string, Record<string, { rate: number; capPerMonth?: number }>>,
+  merchantSpending?: MerchantSpending,
+): PortfolioRecommendation | null {
+  const activeEntries = Object.entries(spending).filter(([, amount]) => (amount || 0) > 0);
+  if (activeEntries.length === 0 || cards.length < 2) {
+    return null;
+  }
+
+  const maxQualifyingByCard = buildMaxQualifyingMap(cards, spending);
+  const categoryDecisions = rankCategoryCandidates(cards, activeEntries, maxQualifyingByCard, ratesLookup, merchantSpending);
+  const plan = allocateCategoriesToCards(cards, categoryDecisions);
 
   return buildPortfolio(cards, plan, singleBestNetBenefit, { merchantSpending });
 }
