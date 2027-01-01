@@ -83,6 +83,11 @@ export function getCardPerformanceTiers(entry: CatalogEntry): number[] {
   return parsePerformanceTiers(entry.performanceStandard, entry.category);
 }
 
+/** 다음 실적 구간까지 더 써야 하는지. 실적 조건이 없거나 최고 구간을 채웠으면 false. */
+export function needsMoreSpend(progress: PerformanceProgress): boolean {
+  return progress.status !== "none" && progress.status !== "max" && progress.remainingToNextTier > 0;
+}
+
 /**
  * 현재 사용 금액과 실적 구간을 바탕으로 실적 달성 현황 및 진행률(Progress)을 계산합니다.
  * @param currentSpend 이번 달 지출 금액 (원)

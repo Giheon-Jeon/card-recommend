@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { Download, RefreshCw, Trash2, Upload, WalletCards } from "lucide-react";
+import { CalendarPlus, Download, RefreshCw, Trash2, Upload, WalletCards } from "lucide-react";
 import type { CatalogEntry } from "@/types/catalog";
 import type { ImportMode } from "@/types/importer";
 import type { MyCards } from "@/lib/my-cards/myCards";
 import { downloadMyCardsBackup, parseAndValidateMyCardsBackup } from "@/lib/my-cards/myCardsBackup";
+import { buildCalendarEvents, downloadCalendar } from "@/lib/my-cards/calendarExport";
 import { groupByIssuer, summarizeMyCards } from "@/lib/my-cards/myCardsSummary";
 import { useCustomCards } from "@/lib/my-cards/customCards";
 import { catalogCards, categories, categoryIds } from "@/lib/catalog/loadCatalog";
@@ -116,6 +117,25 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
     toast.success("내 카드 목록 백업 파일이 다운로드되었습니다.");
   };
 
+  const exportCalendar = () => {
+    const now = currentDate === undefined ? new Date() : new Date(currentDate);
+    const events = buildCalendarEvents(entries, statusById, now);
+    if (events.length === 0) {
+      toast.error("내보낼 일정이 없습니다. 청구월을 정한 연회비 카드나 실적을 더 채워야 하는 카드가 있어야 합니다.");
+      return;
+    }
+    downloadCalendar(events, now);
+    const feeCount = events.filter((event) => event.kind === "annualFee").length;
+    const noMonthCount = entries.filter((entry) => {
+      const renewal = statusById.get(entry.sourceId)!.renewal;
+      return renewal.annualFee > 0 && !renewal.annualFeeDday;
+    }).length;
+    const noMonthNote = noMonthCount > 0 ? ` 청구월을 정하지 않은 카드 ${noMonthCount}장은 연회비 일정에서 빠졌습니다.` : "";
+    toast.success(
+      `캘린더 파일이 다운로드되었습니다. (연회비 청구일 ${feeCount}건, 실적 마감일 ${events.length - feeCount}건)${noMonthNote}`,
+    );
+  };
+
   const restoreBackup = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = "";
@@ -182,6 +202,15 @@ export function MyCardsPage({ myCards, currentDate }: MyCardsPageProps) {
               </p>
             </div>
             <div className="-mr-2 flex flex-wrap items-center gap-0.5">
+              <button
+                type="button"
+                onClick={exportCalendar}
+                className={GHOST_BUTTON}
+                title="연회비 청구일과 실적 마감일을 캘린더 파일(ICS)로 내보내기"
+              >
+                <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+                캘린더 내보내기
+              </button>
               <button type="button" onClick={downloadBackup} className={GHOST_BUTTON} title="내 카드 목록을 JSON 파일로 백업">
                 <Download className="h-4 w-4" aria-hidden="true" />
                 백업 다운로드

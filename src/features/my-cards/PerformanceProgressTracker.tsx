@@ -3,6 +3,7 @@ import { formatWon } from "@/lib/format";
 import {
   calculatePerformanceProgress,
   hasConfirmedPerformanceStandard,
+  needsMoreSpend,
   type PerformanceProgress,
 } from "@/lib/catalog/performanceTracker";
 import {
@@ -104,10 +105,7 @@ export function PerformanceProgressTracker({
   }, [progress.status, progress.remainingToNextTier]);
 
   // 실적 조건이 존재하고 다음 실적 구간까지 남은 금액이 있을 때 D-Day 가이드 활성화
-  const hasRemainingSpend =
-    progress.status !== "none" &&
-    progress.status !== "max" &&
-    progress.remainingToNextTier > 0;
+  const hasRemainingSpend = needsMoreSpend(progress);
 
   return (
     <div
