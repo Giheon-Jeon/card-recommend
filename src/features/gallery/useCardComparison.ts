@@ -1,19 +1,45 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import type { CatalogEntry } from "@/types/catalog";
 import { useToast } from "@/contexts/useToast";
+import { findCatalogEntry } from "@/lib/catalog/loadCatalog";
+import { readJson, writeJson } from "@/lib/storage";
 
+export const COMPARE_STORAGE_KEY = "card-recommend:compare-cards";
 export const MAX_COMPARE_COUNT = 3;
 
+/** 저장된 카드 번호(sourceId)를 카드로 바꿉니다. 중복, 카탈로그에 없는 번호, 최대 장수를 넘는 카드는 버립니다. */
+function readStoredCards(): CatalogEntry[] {
+  const stored = readJson(COMPARE_STORAGE_KEY);
+  if (!Array.isArray(stored)) return [];
+  return [...new Set<number>(stored)]
+    .map(findCatalogEntry)
+    .filter((entry) => entry !== undefined)
+    .slice(0, MAX_COMPARE_COUNT);
+}
+
 /**
- * @param initialCards 공유 링크 등으로 미리 담아 둘 카드 (최대 MAX_COMPARE_COUNT장)
- * 초기 카드가 2장 이상이면 비교 모달을 바로 엽니다.
+ * 비교함에 담은 카드를 관리하고 localStorage에 동기화합니다.
+ * @param initialCards 공유 링크로 받은 카드 (최대 MAX_COMPARE_COUNT장). 있으면 저장된 비교함 대신 씁니다.
+ * 공유 카드가 2장 이상이면 비교 모달을 바로 엽니다.
  */
 export function useCardComparison(initialCards: CatalogEntry[] = []) {
   const [selectedCards, setSelectedCards] = useState<CatalogEntry[]>(() =>
-    initialCards.slice(0, MAX_COMPARE_COUNT),
+    initialCards.length > 0 ? initialCards.slice(0, MAX_COMPARE_COUNT) : readStoredCards(),
   );
   const [isModalOpen, setIsModalOpen] = useState(() => initialCards.length >= 2);
   const toast = useToast();
+
+  useEffect(() => {
+    writeJson(COMPARE_STORAGE_KEY, selectedCards.length > 0 ? selectedCards.map((c) => c.sourceId) : null);
+  }, [selectedCards]);
+
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === COMPARE_STORAGE_KEY) setSelectedCards(readStoredCards());
+    };
+    window.addEventListener("storage", handleStorage);
+    return () => window.removeEventListener("storage", handleStorage);
+  }, []);
 
   const isSelected = useCallback(
     (sourceId: number) => {

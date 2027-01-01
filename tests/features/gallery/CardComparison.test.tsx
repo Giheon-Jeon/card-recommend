@@ -70,6 +70,9 @@ const wrapper = ({ children }: { children: React.ReactNode }) => (
 );
 
 describe("useCardComparison Hook", () => {
+  // 비교함은 localStorage에 남으므로 테스트마다 비웁니다.
+  beforeEach(() => localStorage.clear());
+
   it("카드를 추가, 중복 토글 제거, 개별 제거할 수 있어야 한다", () => {
     const { result } = renderHook(() => useCardComparison(), { wrapper });
 

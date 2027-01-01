@@ -82,6 +82,9 @@ function AppContent({ initialShare }: AppProps) {
   const [tab, setTab] = useState<Tab>(() =>
     initialShare?.compare ? "gallery" : (initialShare?.tab ?? "gallery"),
   );
+  // 공유 카드는 처음 한 번만 담습니다. 다른 화면에 다녀온 뒤에는 그사이 바꾼 비교함을 그대로 보여 줍니다.
+  const [sharedCompareIds, setSharedCompareIds] = useState(initialShare?.compare);
+  if (sharedCompareIds && tab !== "gallery") setSharedCompareIds(undefined);
   const toast = useToast();
   const shareToastShown = useRef(false);
 
@@ -212,7 +215,7 @@ function AppContent({ initialShare }: AppProps) {
             {tab === "gallery" && (
               <CatalogGallery
                 myCards={myCards}
-                initialCompareIds={initialShare?.compare}
+                initialCompareIds={sharedCompareIds}
                 onOpenSimulatorWithSpending={handleOpenSimulatorWithSpending}
               />
             )}
