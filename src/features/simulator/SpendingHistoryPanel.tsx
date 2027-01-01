@@ -1,9 +1,9 @@
 import { useId, useState } from "react";
-import { History, Save, Trash2, Upload } from "lucide-react";
+import { Download, History, Save, Trash2, Upload } from "lucide-react";
 import type { SpendingProfile } from "@/types/card";
 import type { CardEvaluation } from "@/types/recommendation";
 import { formatWon } from "@/lib/format";
-import { categoryIds } from "@/lib/catalog/loadCatalog";
+import { categories, categoryIds } from "@/lib/catalog/loadCatalog";
 import {
   compareWithPreviousMonth,
   createSnapshot,
@@ -14,6 +14,7 @@ import {
   useSpendingHistory,
   type MonthlySnapshot,
 } from "@/lib/spending/spendingHistory";
+import { downloadSpendingHistoryCsv } from "@/lib/spending/spendingCsv";
 import { MonthlyTrendChart } from "@/components/charts/MonthlyTrendChart";
 import { useToast } from "@/contexts/useToast";
 
@@ -62,6 +63,11 @@ export function SpendingHistoryPanel({ spending, ranked, onLoadSpending, now }: 
   const handleRemove = (snapshot: MonthlySnapshot) => {
     removeSnapshot(snapshot.month);
     toast.info(`${monthText(snapshot.month)} 기록을 삭제했습니다.`);
+  };
+
+  const handleExport = () => {
+    downloadSpendingHistoryCsv(history, categories, now);
+    toast.success(`지출 기록 ${history.length}개월이 CSV 파일로 다운로드되었습니다.`);
   };
 
   const recent = getRecentSnapshots(history, range);
@@ -139,6 +145,20 @@ export function SpendingHistoryPanel({ spending, ranked, onLoadSpending, now }: 
         </p>
       )}
 
+      {listed.length > 0 && (
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-ink">저장한 기록</h3>
+          <button
+            type="button"
+            onClick={handleExport}
+            title="저장한 월별 지출 기록을 CSV 파일로 내보내기"
+            className="-mr-2 flex h-8 items-center gap-1 rounded-md px-2 text-[13px] font-medium text-ink-muted hover:bg-sunken hover:text-ink"
+          >
+            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+            CSV 내보내기
+          </button>
+        </div>
+      )}
       {listed.length > 0 && (
         <ul aria-label="월별 기록" className="flex flex-col overflow-hidden rounded-lg border border-line">
           {listed.map((snapshot) => {
