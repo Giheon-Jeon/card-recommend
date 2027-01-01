@@ -9,15 +9,68 @@ import { validateCsvFile } from "@/lib/importer/statementFileValidation";
 
 /**
  * [Issue #63] 카드사 결제 내역 CSV 파일 업로드 및 자동 인코딩/카테고리 파싱
- * - 브라우저 바이너리 버퍼 기반 UTF-8 및 EUC-KR(CP949) 문자열 자동 디코더
+ * - 브라우저 바이너리 버퍼 기반 UTF-8, UTF-16 및 EUC-KR(CP949) 문자열 자동 디코더
  * - RFC 4180 호환 CSV 행/열 파서 및 따옴표/이스케이프 처리
  * - 주요 카드사(신한, 현대, 삼성, KB국민, 롯데, 하나, 농협, BC 등) 명세서 헤더 자동 감지 및 매핑
  * - 결제 취소 및 부분 환불 내역 음수 금액 변환
  * - 키워드 및 업종명 사전 기반 소비 카테고리 자동 추론
  */
 
+/** BOM 없이 UTF-16으로 볼 최소 크기. 가장 짧은 명세서("상호,금액\nA,1")가 UTF-16으로 18바이트입니다. */
+const MIN_BOMLESS_UTF16_BYTES = 18;
+/** 전체 글자 중 ASCII(쉼표·숫자·줄바꿈·태그)의 최소 비율 */
+const MIN_UTF16_ASCII_RATIO = 0.1;
+/** 전체 글자 중 ASCII와 한글을 합친 최소 비율 (나머지는 한자·기호·이모지 등) */
+const MIN_UTF16_KOREAN_TEXT_RATIO = 0.8;
+
 /**
- * 브라우저 환경에서 ArrayBuffer 바이너리 데이터를 UTF-8 또는 EUC-KR/CP949로 자동 감지하여 디코딩
+ * 짝수 길이 바이트를 지정한 바이트 순서의 UTF-16으로 읽었을 때 한국어 명세서로 볼 수 있는지 검사합니다.
+ * 제어 문자(탭/개행/캐리지리턴 제외)나 비문자(U+FFFE, U+FFFF)가 하나라도 나오면 텍스트로 보지 않습니다.
+ */
+function isKoreanUtf16Text(bytes: Uint8Array, littleEndian: boolean): boolean {
+  const lowOffset = littleEndian ? 0 : 1;
+  const highOffset = 1 - lowOffset;
+  let asciiCount = 0;
+  let hangulCount = 0;
+
+  for (let i = 0; i < bytes.length; i += 2) {
+    const code = (bytes[i + highOffset] << 8) | bytes[i + lowOffset];
+    const isControlChar =
+      (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) || code === 0x7f;
+    if (isControlChar || code >= 0xfffe) return false;
+
+    if (code < 0x7f) {
+      asciiCount++;
+    } else if ((code >= 0xac00 && code <= 0xd7a3) || (code >= 0x3131 && code <= 0x318e)) {
+      hangulCount++;
+    }
+  }
+
+  const total = bytes.length / 2;
+  return (
+    asciiCount / total >= MIN_UTF16_ASCII_RATIO &&
+    (asciiCount + hangulCount) / total >= MIN_UTF16_KOREAN_TEXT_RATIO
+  );
+}
+
+/**
+ * BOM 없는 UTF-16의 바이트 순서를 추정합니다. 확실하지 않으면 null을 반환해 UTF-8/EUC-KR 경로를 유지합니다.
+ * UTF-16의 ASCII 글자는 상위 바이트가 0x00이지만 정상 UTF-8/EUC-KR 텍스트에는 0x00이 없으므로,
+ * 0x00이 없는 파일은 검사하지 않습니다. 0x00의 홀짝 위치만으로는 판별할 수 없습니다("가"의 하위 바이트도 0x00).
+ */
+function detectBomlessUtf16(bytes: Uint8Array): "utf-16le" | "utf-16be" | null {
+  if (bytes.length < MIN_BOMLESS_UTF16_BYTES || bytes.length % 2 !== 0 || !bytes.includes(0)) {
+    return null;
+  }
+
+  const isLittleEndian = isKoreanUtf16Text(bytes, true);
+  const isBigEndian = isKoreanUtf16Text(bytes, false);
+  if (isLittleEndian === isBigEndian) return null;
+  return isLittleEndian ? "utf-16le" : "utf-16be";
+}
+
+/**
+ * 브라우저 환경에서 ArrayBuffer 바이너리 데이터를 UTF-8, UTF-16 또는 EUC-KR/CP949로 자동 감지하여 디코딩
  * 한국 카드사(신한, 현대, 삼성, KB국민 등)에서 제공하는 명세서 CSV의 다수가 EUC-KR로 인코딩되어 배포됨
  */
 export function decodeCsvBuffer(buffer: ArrayBuffer): string {
@@ -35,6 +88,11 @@ export function decodeCsvBuffer(buffer: ArrayBuffer): string {
   }
   if (bytes.length >= 2 && bytes[0] === 0xfe && bytes[1] === 0xff) {
     return new TextDecoder("utf-16be").decode(bytes);
+  }
+
+  const bomlessUtf16 = detectBomlessUtf16(bytes);
+  if (bomlessUtf16) {
+    return new TextDecoder(bomlessUtf16).decode(bytes);
   }
 
   // 1단계: fatal: true 옵션으로 UTF-8 디코딩 시도
@@ -177,8 +235,9 @@ export function detectHeaderMapping(rows: string[][]): HeaderMapping | null {
       }
     }
 
-    // 핵심 컬럼인 가맹점명과 금액 컬럼이 모두 존재하면 유효한 헤더 행으로 확정
-    if (merchantCol !== -1 && amountCol !== -1) {
+    // 핵심 컬럼인 가맹점명과 금액 컬럼이 서로 다른 칸에 모두 존재하면 유효한 헤더 행으로 확정
+    // (탭 구분 텍스트처럼 한 줄이 한 칸으로 합쳐지면 날짜의 연도가 금액으로 읽히므로 제외)
+    if (merchantCol !== -1 && amountCol !== -1 && merchantCol !== amountCol) {
       return {
         headerIndex: r,
         merchantCol,

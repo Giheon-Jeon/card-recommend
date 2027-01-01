@@ -435,7 +435,8 @@ export function detectExcelHeaderMapping(rows: string[][]): ExcelHeaderMapping |
       }
     }
 
-    if (merchantCol !== -1 && amountCol !== -1) {
+    // 한 줄이 한 칸으로 합쳐진 탭 구분 텍스트는 날짜의 연도가 금액으로 읽히므로 헤더로 보지 않는다
+    if (merchantCol !== -1 && amountCol !== -1 && merchantCol !== amountCol) {
       return {
         headerIndex: r,
         merchantCol,
