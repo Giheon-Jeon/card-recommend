@@ -184,15 +184,29 @@ export function parseIntegratedTiers(text: string): SpendTier[] {
   return uniqueSortedTiers(findTierRuns(text).flatMap((run) => run.rows));
 }
 
+/**
+ * "...최대 10만원 한도(최대 1만원 할인한도)"처럼, 사용 금액 한도 바로 뒤 괄호 안에
+ * 진짜 할인 한도가 따로 적혀 있으면 바깥 금액은 한도가 아닙니다(괄호 안 값만 한도).
+ */
+const OVERRIDE_CAP_AHEAD = /^\s*[(（][^)）]{0,20}?(?:할인|적립|캐시백)\s*한도\s*[)）]/;
+
 /** 혜택 하나의 설명에서 월 한도를 찾습니다. 여러 개면 가장 큰 값, 혜택별 구간 표는 가장 낮은 구간 값. */
 export function parseBenefitMonthlyCap(text: string): number | null {
   const runs = findTierRuns(text);
+  // 통합이 아닌 혜택별 구간 표를 확실히 읽었으면, "월 최대 X 할인" 같은 머리말의 상한 문구보다
+  // 표의 가장 낮은 구간 값을 우선합니다(실적이 낮은 사용자는 머리말 상한을 받지 못합니다).
+  if (runs.length > 0 && !/통합/.test(text)) {
+    const lowest = Math.min(...runs.flatMap((run) => run.rows.map((r) => r.cap)));
+    return lowest <= MAX_CATEGORY_CAP ? lowest : null;
+  }
   const inRun = (index: number) => runs.some((r) => index >= r.start && index < r.end);
   const patterns = [
     String.raw`월\s*(?:최대\s*)?(${AMOUNT})${NOT_CAP}${UNIT}\s*(?:까지\s*)?(?:할인|적립|캐시백)?\s*한도`,
     String.raw`월\s*최대\s*(${AMOUNT})${NOT_CAP}${UNIT}\s*(?:까지\s*)?(?:할인|적립|캐시백|청구)`,
     String.raw`월간?\s*(?:통합\s*)?(?:할인|적립|캐시백)\s*한도\s*[:：]?\s*(${AMOUNT})${NOT_CAP}`,
     String.raw`월\s*\d+\s*회\s*,?\s*최대\s*(${AMOUNT})${NOT_CAP}${UNIT}\s*한도`,
+    // 괄호 안에 적힌 진짜 할인/적립/캐시백 한도(바깥의 사용 금액 한도를 덮어씁니다).
+    String.raw`[(（]\s*(?:최대\s*)?(${AMOUNT})${NOT_CAP}${UNIT}\s*(?:할인|적립|캐시백)\s*한도\s*[)）]`,
   ];
   const caps: number[] = [];
   for (const p of patterns) {
@@ -200,15 +214,10 @@ export function parseBenefitMonthlyCap(text: string): number | null {
       if (inRun(m.index!)) continue;
       // "결제금액 기준 월 10만원 한도"는 혜택 한도가 아니라 대상 금액의 한도입니다.
       if (/(?:이용|결제|승인)\s*금액\s*(?:기준)?\s*$/.test(text.slice(Math.max(0, m.index! - 12), m.index!))) continue;
+      // 바로 뒤 괄호 안에 진짜 할인 한도가 따로 있으면 이 금액(사용 금액 한도)은 건너뜁니다.
+      if (OVERRIDE_CAP_AHEAD.test(text.slice(m.index! + m[0].length, m.index! + m[0].length + 30))) continue;
       const v = parseKoreanAmount(m[1]);
       if (v !== null && v >= MIN_CAP && v <= MAX_CATEGORY_CAP) caps.push(v);
-    }
-  }
-  // 통합이 아닌 혜택별 구간 표는 가장 낮은 구간의 한도를 씁니다.
-  if (!/통합/.test(text)) {
-    for (const run of runs) {
-      const lowest = Math.min(...run.rows.map((r) => r.cap));
-      if (lowest <= MAX_CATEGORY_CAP) caps.push(lowest);
     }
   }
   return caps.length > 0 ? Math.max(...caps) : null;
