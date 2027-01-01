@@ -2,6 +2,7 @@
  * 내 카드 목록 JSON 백업: 내보내기, 불러올 때 검증, 파일 다운로드.
  */
 import { categories } from "@/lib/catalog/loadCatalog";
+import { downloadTextFile } from "@/lib/download";
 import { sanitizeCustomCards, type CustomCard } from "@/lib/my-cards/customCards";
 import { hasAnyMeta, migrateMyCardsData, type MyCardItem } from "@/lib/my-cards/myCardMeta";
 
@@ -121,16 +122,10 @@ export function parseAndValidateMyCardsBackup(rawJson: string): ValidateBackupRe
 }
 
 export function downloadMyCardsBackup(ids: number[], items?: MyCardItem[], customCards?: CustomCard[]) {
-  const jsonString = exportMyCards(ids, items, customCards);
-  const blob = new Blob([jsonString], { type: "application/json;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
   const dateStr = new Date().toISOString().slice(0, 10);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `my-cards-backup-${dateStr}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  // 일부 브라우저는 click 직후 즉시 revoke하면 다운로드가 취소되므로 다음 태스크로 미룹니다.
-  setTimeout(() => URL.revokeObjectURL(url), 0);
+  downloadTextFile(
+    `my-cards-backup-${dateStr}.json`,
+    exportMyCards(ids, items, customCards),
+    "application/json;charset=utf-8;",
+  );
 }
